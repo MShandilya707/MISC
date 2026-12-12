@@ -120,6 +120,51 @@ def check_reference(episode, reference, np):
     return trigger
 
 
+def action_mismatch_diagnostics(folder, row, step, wanted, expected, chunk,
+                                inputs, expected_query, client, applied_count,
+                                audit, np):
+    """Measure historical drift and live repeated inference without stepping physics."""
+    chunk = np.array(chunk, copy=True)
+    error = np.abs(wanted - expected)
+    query = row['policy_queries'][-1]
+    info = {'step': step, 'query_step': query['step'], 'policy_seed': query['policy_seed'],
+            'duration_steps': row['duration_steps'], 'repeat': row['repeat'],
+            'maximum_action_error': float(error.max()), 'action_errors': error.tolist(),
+            'requested_action': wanted.tolist(), 'reference_action': expected.tolist(),
+            'reference_comparison_atol': 1e-7, 'current_chunk_dtype': str(chunk.dtype),
+            'reference_action_dtype': str(expected.dtype),
+            'query_matches_source': query == expected_query,
+            'request_digest_at_diagnostic': base.shared.input_digest(inputs, np),
+            'original_query_input_digest': query['input_sha256'],
+            'applied_actions_before_mismatch': applied_count,
+            'live_repeated_requests': [],
+            'scope': 'diagnostic only; no tolerance change and no further physics action'}
+    path = folder / 'action_mismatch.json'
+    audit.write_json(path, info)
+    np.savez_compressed(str(folder / 'action_mismatch.npz'), current_chunk=chunk,
+                        requested_action=wanted, reference_action=expected)
+    np.savez_compressed(str(folder / 'mismatch_request.npz'),
+                        **{key: np.asarray(value) for key, value in inputs.items()})
+    for repeat in range(2):
+        try:
+            repeat_inputs = {key: value.copy() if isinstance(value, np.ndarray) else value
+                             for key, value in inputs.items()}
+            response = client.infer(repeat_inputs)
+            repeated = np.asarray(response['actions'])
+            acknowledged = (response.get('misc_seed_protocol') == base.shared.PROTOCOL
+                            and response.get('misc_policy_seed') == query['policy_seed'])
+            valid = bool(repeated.shape == chunk.shape and np.isfinite(repeated).all())
+            difference = max_error(chunk, repeated, np) if valid else None
+            info['live_repeated_requests'].append({'repeat': repeat,
+                'seed_acknowledged': acknowledged, 'valid_chunk': valid,
+                'maximum_difference_from_first_live_chunk': difference})
+            np.savez_compressed(str(folder / 'live_repeat_{}.npz'.format(repeat)), actions=repeated)
+        except Exception:
+            info['live_repeated_requests'].append({'repeat': repeat, 'error': traceback.format_exc()})
+        audit.write_json(path, info)
+    return info
+
+
 def execute(args, collection, source, episode, reference, duration, repeat,
             folder, suite, client, audit, ref, spec, mujoco, np, imageio):
     folder.mkdir()
@@ -223,7 +268,15 @@ def execute(args, collection, source, episode, reference, duration, repeat,
                     queue.extend(chunk[:5].copy())
                 wanted = np.array(queue.popleft(), copy=True)
                 if step <= expected_trigger and not np.allclose(wanted, reference['actions'][step], rtol=0, atol=1e-7):
-                    raise RuntimeError('Pre-fault policy action differs from nominal')
+                    diagnostic = action_mismatch_diagnostics(folder, row, step, wanted,
+                        reference['actions'][step], chunk, inputs,
+                        expected_queries.get(row['policy_queries'][-1]['step']),
+                        client, len(applied), audit, np)
+                    row['action_mismatch'] = diagnostic
+                    print('ACTION MISMATCH DIAGNOSTIC:\n' + json.dumps(diagnostic, indent=2), flush=True)
+                    raise RuntimeError('Pre-fault policy action differs from nominal at step {} '
+                        '(max error {:.9g}); see {}'.format(step,
+                        diagnostic['maximum_action_error'], folder / 'action_mismatch.json'))
                 actual, active = fault.apply(wanted, step, np)
                 if fault.trigger_step is not None and fault.trigger_step != expected_trigger:
                     raise RuntimeError('Close-event timing differs from nominal source')
@@ -285,6 +338,8 @@ def main():
     parser.add_argument('--host', default='127.0.0.1')
     parser.add_argument('--port', type=int, default=18765)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--diagnostic-only', action='store_true',
+                        help='One clean source case only; no fault injection; save inference mismatch diagnostics')
     args = parser.parse_args()
     collection, source = base.validate_collection(args)
     code_dir = Path(__file__).resolve().parent
@@ -318,13 +373,17 @@ def main():
     timestamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')
     output = (args.output or Path.home() / 'misc/runs' / ('gripper_dropout_' + timestamp)).expanduser().resolve()
     output.mkdir(parents=True, exist_ok=False)
-    report = {'gripper_dropout_version': 1, 'completed': False, 'git_commit': commit, 'git_dirty': False,
+    cases = CASES[:1] if args.diagnostic_only else CASES
+    durations = (0,) if args.diagnostic_only else DURATIONS
+    repetitions = 1 if args.diagnostic_only else 2
+    report = {'gripper_dropout_version': 2, 'completed': False, 'git_commit': commit, 'git_dirty': False,
               'host': platform.node(), 'python': sys.version, 'script_sha256': base.sha(__file__),
               'source_run': str(args.run), 'source_report_sha256': base.sha(args.run / 'report.json'),
               'helper_sha256': {Path(p).name: base.sha(p) for p in
                                 (base.__file__, base.collector.__file__, base.shared.__file__, args.audit_module)},
-              'server_metadata': metadata, 'cases': CASES, 'durations_steps': DURATIONS,
-              'repetitions': 2, 'deadline_steps': 220, 'rows': [], 'duplicate_controls': [], 'ineligible': [],
+              'server_metadata': metadata, 'cases': cases, 'durations_steps': durations,
+              'diagnostic_only': args.diagnostic_only,
+              'repetitions': repetitions, 'deadline_steps': 220, 'rows': [], 'duplicate_controls': [], 'ineligible': [],
               'limitations': ['controlled execution fault; not natural failure prevalence',
                               'two identical repeats check determinism, not independent efficacy',
                               'no monitor training or recovery response evaluated',
@@ -335,7 +394,7 @@ def main():
     try:
         suite = benchmark.get_benchmark_dict()[collection['suite']]()
         spec = int(mujoco.mjtState.mjSTATE_INTEGRATION)
-        for task, init in CASES:
+        for task, init in cases:
             episode = next(e for e in collection['episodes'] if e['task_id'] == task and e['init_state_id'] == init)
             src = args.run / 'task_{:02d}_init_{:03d}'.format(task, init)
             with np.load(str(src / 'nominal_trace.npz'), allow_pickle=False) as saved:
@@ -345,9 +404,9 @@ def main():
                 continue
             case_dir = output / src.name
             case_dir.mkdir()
-            for duration in DURATIONS:
+            for duration in durations:
                 first = None
-                for repeat in range(2):
+                for repeat in range(repetitions):
                     folder = case_dir / 'drop_{:02d}_repeat_{}'.format(duration, repeat)
                     result = execute(args, collection, source, episode, reference, duration, repeat,
                                      folder, suite, client, audit, ref, spec, mujoco, np, imageio)
@@ -366,19 +425,22 @@ def main():
                         task, init, duration, repeat, row['success'], row['steps'], row['trigger_step'],
                         row['overridden_steps'], len(row['replay_controls']), len(row['snapshots'])), flush=True)
         report['completed'] = True
-        report['all_duplicate_controls_match'] = bool(report['duplicate_controls']) and all(
-            c['matched'] for c in report['duplicate_controls'])
+        report['all_duplicate_controls_match'] = (all(c['matched'] for c in report['duplicate_controls'])
+                                                if report['duplicate_controls'] else None)
         report['first_repeat_outcomes'] = {str(duration): {
             'cases': sum(r['duration_steps'] == duration and r['repeat'] == 0 for r in report['rows']),
             'successes': sum(r['duration_steps'] == duration and r['repeat'] == 0 and r['success'] for r in report['rows'])}
-            for duration in DURATIONS}
+            for duration in durations}
     except Exception:
         report['error'] = traceback.format_exc()
         raise
     finally:
         audit.write_json(output / 'report.json', report)
     print(json.dumps(report['first_repeat_outcomes'], indent=2), flush=True)
-    print('STRESS PILOT COMPLETE. Inspect errors, self-recovery and controls; no recovery efficacy claim.', flush=True)
+    if args.diagnostic_only:
+        print('CLEAN DIAGNOSTIC COMPLETE. No fault injected; inspect historical reproduction control.', flush=True)
+    else:
+        print('STRESS PILOT COMPLETE. Inspect errors, self-recovery and controls; no recovery efficacy claim.', flush=True)
     print('Report: {}'.format(output / 'report.json'), flush=True)
 
 

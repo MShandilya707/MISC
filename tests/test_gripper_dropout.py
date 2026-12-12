@@ -159,7 +159,7 @@ class DropoutTests(unittest.TestCase):
                    'model_fingerprint': 'fp', 'goal_implementation_sha256': {'goal': 'hash'}}
         return episode, reference
 
-    def run_mock(self, duration, folder, episode, reference):
+    def run_mock(self, duration, folder, episode, reference, client=None):
         suite = SimpleNamespace(get_task=lambda task: 'task', get_task_init_states=lambda task: [np.array([1.])] * 5)
         ref = SimpleNamespace(_get_libero_env=lambda *args: (Env(), 'task'), LIBERO_DUMMY_ACTION=[0.] * 6 + [-1.])
         images = SimpleNamespace(mimwrite=lambda *a, **kw: None, imwrite=lambda *a, **kw: None)
@@ -169,7 +169,7 @@ class DropoutTests(unittest.TestCase):
                 mock.patch.object(pilot.base.collector.geometry, 'simple_on_goals', return_value=[['on', 'bowl', 'plate']]), \
                 mock.patch.object(pilot.base.collector.geometry, 'source_record', return_value=('source', {'goal': 'hash'})):
             return pilot.execute(None, {'simulator_seed': 7, 'settle_steps': 10}, {'atol': 1e-8},
-                episode, reference, duration, 0, folder, suite, Client(), Audit, ref, 0, None, np, images)
+                episode, reference, duration, 0, folder, suite, client or Client(), Audit, ref, 0, None, np, images)
 
     def test_clean_fidelity_fault_replay_and_repeats(self):
         episode, reference = self.reference()
@@ -200,6 +200,37 @@ class DropoutTests(unittest.TestCase):
             result = json.loads((folder / 'report.json').read_text())
             self.assertFalse(result['completed'])
             self.assertIn('error', result)
+
+    def test_live_diagnostics_distinguish_historical_and_repeat_drift(self):
+        class ChangedClient(Client):
+            def __init__(self, varying):
+                self.calls = 0
+                self.varying = varying
+
+            def infer(self, request):
+                self.calls += 1
+                result = super().infer(request)
+                result['actions'][:, 0] += .0001 * (self.calls if self.varying else 1)
+                return result
+        episode, reference = self.reference()
+        with tempfile.TemporaryDirectory() as temporary:
+            for varying in (False, True):
+                folder = Path(temporary) / str(varying)
+                with mock.patch('builtins.print'), self.assertRaisesRegex(RuntimeError, 'Pre-fault policy action differs'):
+                    self.run_mock(0, folder, episode, reference, ChangedClient(varying))
+                info = json.loads((folder / 'action_mismatch.json').read_text())
+                self.assertEqual(info['step'], 0)
+                self.assertEqual(info['applied_actions_before_mismatch'], 0)
+                self.assertTrue(info['query_matches_source'])
+                self.assertEqual(info['request_digest_at_diagnostic'], info['original_query_input_digest'])
+                self.assertEqual(len(info['live_repeated_requests']), 2)
+                differences = [x['maximum_difference_from_first_live_chunk'] for x in info['live_repeated_requests']]
+                self.assertTrue(all(x['seed_acknowledged'] for x in info['live_repeated_requests']))
+                if varying:
+                    self.assertTrue(all(x > 1e-7 for x in differences))
+                else:
+                    self.assertEqual(differences, [0., 0.])
+                self.assertTrue((folder / 'mismatch_request.npz').is_file())
 
 
 if __name__ == '__main__':

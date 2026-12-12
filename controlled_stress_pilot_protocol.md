@@ -65,3 +65,11 @@ examples/libero/.venv/bin/python -u \
 ```
 
 EGL/LIBERO defaults are set by the script if unset. Local tests cover the trigger window, no repeat injection, pose preservation, raw gripper inputs, clean-source matching, mismatch rejection, deterministic repeats and fixed replay with applied actions. A mocked plant is not a validation of physical effect; actual simulator results are still pending. New snapshots explicitly carry fault_runtime and an empty queue at selected query boundaries; old recovery-pilot loaders must not interpret them as ordinary nominal snapshots.
+
+## Current blocker: historical clean-policy reproduction
+
+The first remote attempt (`gripper_dropout_20261212T173852_215195Z`) stopped in its first clean condition: a newly inferred pre-fault action differed from the saved nominal action beyond 1e-7. The earlier input/seed checks had not raised. No fault condition was reached. The original error lacked numerical comparison diagnostics, so its cause has not been established and the tolerance has not been relaxed.
+
+Run the same command with `--diagnostic-only` before resuming the full pilot. This tests one clean source case, with no fault. On an action mismatch it saves/prints the step, component errors, action values, request digests and two repeated live calls using the same captured input and seed, without executing another physics action. `action_mismatch.json`, `action_mismatch.npz`, `mismatch_request.npz` and repeat chunks remain in that diagnostic run folder. These measurements distinguish historical-output drift from within-process inference instability; they do not by themselves identify the cause.
+
+Do not treat fixed-action physics replay as proof of cross-process policy-inference equivalence. Diagnose numerical/backend differences or sampling/state changes before deciding whether a new explicitly versioned reference is appropriate. Preserve the original source and failed run; do not overwrite reference actions to make a control pass.
