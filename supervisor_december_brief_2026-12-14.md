@@ -6,7 +6,7 @@
 
 **Planning period:** 12–31 December 2026
 
-**Status:** Draft for review. Research scope is defined; the precise original mechanism and response protocols require validation.
+**Status:** Updated discussion draft, 12 December. Infrastructure and small controller audits are working; failure/recovery opportunities and a distinct methodological contribution remain unestablished.
 
 **Novelty decision, Day 2:** The broad pipeline is not sufficiently differentiated for a methodological novelty claim. A targeted review and recommended narrower question are recorded in `novelty_assessment_2026-12-12.md`. Large-scale generation/training should wait for this decision; the five-status operating scope is retained.
 
@@ -14,7 +14,7 @@
 
 I propose to develop a runtime supervision layer around a frozen vision–language–action policy that predicts task failure and chooses an appropriate response: continue, obtain more evidence, perform a local correction, invoke deliberate autonomous recovery, or request human assistance.
 
-The research question is: **Can the system identify what kind of assistance an execution needs early enough to improve task completion while reducing unnecessary recovery, expensive diagnosis, and human effort?**
+The focused research question is: **Can a monitor predict both failure under continuation and the benefit/downside of available interventions, then choose recovery or abstention that improves completion at a comparable assistance burden?** The five response categories define the operating interface; they are not themselves the claimed contribution.
 
 During December I will define and test these responses, collect verified outcome data, and produce a first predictor and development comparison. My longer-term objective is a defensible journal submission in March 2027, with physical validation beginning after UR5 access becomes available in mid-January. Submission is the planning target; acceptance timing is outside the project’s control.
 
@@ -40,7 +40,7 @@ Recoverability is defined relative to a specified response and the remaining bud
 
 ### Response implementations to validate
 
-The first evidence-acquisition candidate is a calibrated wrist-camera viewing motion with fresh images and a fixed reassessment routine. Its benefit will be compared with matched waiting/motion and with withholding the newly acquired information from the reassessor. The first local-recovery candidates target unsuccessful approach/extraction and incorrect placement approach. Their physical parameters and applicability rules will be frozen only after inspecting exact predicates, geometry and measured controller behavior. They are proposals, not established recovery skills.
+The first evidence-acquisition proposal is a wrist-camera viewing motion with fresh images and a fixed reassessment routine; it has not yet been calibrated or shown to help. Its benefit will be compared with matched waiting/motion and with withholding the newly acquired information from the reassessor. The first local-recovery candidates target unsuccessful approach/extraction and incorrect placement approach. Exact predicates and short controller behavior have now been inspected, but the corrections and runtime applicability rules remain unvalidated. The tested fixed-anchor pose controller improves drift in some states and fails a displacement limit in another; it is an experimental wait candidate, not a universal pause or recovery skill. Neither a hold nor a duplicated camera image counts as information acquisition.
 
 The slow diagnoser will select from the same permitted correction library as the fast route, with structured outputs and explicit timeout/abstention. The operator route will record availability, response delay, bounded takeover, return to autonomy, and actual outcome. Initial episode caps are one observation acquisition, one slow call, one autonomous physical correction total and one human handoff. Detailed definitions and validation gates are in `failure_and_response_contracts_2026-12-12.md`.
 
@@ -56,32 +56,43 @@ Outcome labels come from executed continuations from saved simulation checkpoint
 
 ## Current progress and evidence limits
 
-The initial setup uses `pi05_libero` with LIBERO/MuJoCo. GPU inference, both camera views, and the simulation evaluation loop are working.
+The platform is frozen `pi05_libero` with LIBERO/MuJoCo. GPU inference, both camera views and the evaluation loop work. Code, protocols and reviewed small manifests are in [MISC](https://github.com/MShandilya707/MISC); raw artifacts and model/data storage remain separate. Source hashes and Git identity connect the latest hold test to its execution code.
 
-| Check | Current evidence | Interpretation |
+| Check | Verified evidence | Limit |
 | --- | --- | --- |
-| Clean execution smoke test | 10/10 Spatial tasks, one trial per task | Confirms integration; not a robust benchmark estimate |
-| Corrected checkpoint restoration | 17/17 selected continuations matched | Tested across three source episodes |
-| Fresh-process restoration | 17/17 matched, with zero reported position/velocity error | Same installation; cross-machine fidelity remains to be checked |
-| First intervention pilot | Continue 8/15; hold 7/15; upward retract 6/15 | Five correlated checkpoints, three policy seeds each; not an efficacy result |
+| Clean execution smoke test | 10/10 Spatial tasks, one trial per task | Integration check, not a benchmark success estimate |
+| Corrected restoration and same-host fresh-process replay | 17/17 selected continuations match in each audit | Selected source states; cross-machine fidelity untested |
+| First intervention pilot | Continue 8/15, zero-delta hold 7/15, upward retract 6/15; hold rescued one pair and harmed two, retract rescued one and harmed three | Five correlated checkpoints with three policy seeds; no efficacy or calibrated risk claim |
+| Fresh nominal development states | Four successful episodes on tasks 4 and 7, initial-state IDs 1 and 2; all eight checkpoint controls pass | Clean controls, not demonstrated rescue opportunities |
+| Short motion calibration | 24 cells, two repetitions each; all saved numeric arrays reproduce exactly | Zero pose delta still moves 2.2-16.9 mm; not a stationary hold |
+| Fixed-anchor candidate | 16 cells, two repetitions each; all arrays reproduce exactly; matched-duration translation improves at 7/8 checkpoints and orientation at 5/8 | Still reaches the displacement stop once; only up to 0.25 simulated seconds, with state/contact-dependent effects |
 
-The pilot artifacts have been checked locally: 45 finite action/state traces with consistent video frame counts and passing stored controls. Selected visual comparisons show unsuccessful bowl extraction and unsuccessful placement, as well as interventions that spoil otherwise successful continuations. The upward action did not rescue an additional trial beyond holding. These findings motivate phase-aware recovery design rather than scaling that motion as a general recovery.
+The object-on-plate benchmark predicate was checked against installed source: contact, centre-height ordering and horizontal centre distance below 30 mm are required. It does not explicitly require gripper release or stable dwell. One failed placement had contact but exceeded the horizontal boundary; this is different from an off-table drop. Keep official success unchanged and report release/stability diagnostics separately.
 
-No learned failure predictor, validated five-status controller, or physical-arm result is claimed at this stage.
+All 32 hold-test numeric traces, 64 videos and eight nominal replay controls have been independently checked. The practical decision is to freeze the current hold candidate, stop expanding controller tuning, and return to the failure/recovery question. No trained predictor, validated five-status controller, autonomous rescue strategy or physical-arm result is claimed.
+
+The next bounded screen is fixed in advance: 16 nominal episodes on development tasks 4 and 7, initial-state IDs 3-10, unchanged policy/seed schedule and 220-step deadline, with up to 32 checkpoints. Retain every outcome. If there are no natural failures, define a separate controlled-stress protocol rather than searching more nominal seeds until failures appear. This screen is pending GPU availability and is not a training set or held-out result.
 
 ## Contribution and closest prior work
 
-The candidate contribution is **a learned escalation mechanism that estimates the marginal value of obtaining evidence, applying a correction, invoking deliberate recovery, or asking a human, using outcome-verified supervision under explicit time and assistance costs**. This is a proposed direction, not a completed novelty claim.
+**Working emphasis: intervention reliability, including benefit, downside and abstention.** Failure risk alone cannot determine whether a particular correction will help. However, learning response values or adding a harm threshold is already established; the proposed multi-head monitor is a baseline implementation, not a new algorithm.
 
-The closest comparison must include [SAFE](https://vla-safe.github.io/) for lightweight failure monitoring; [SafeLoop](https://arxiv.org/html/2609.26313v1) for frozen-policy hazard prediction and rollback; [RESCUE](https://arxiv.org/html/2610.13516v1) for counterfactual intervention evaluation; and [ActiveMoMa](https://arxiv.org/html/2612.03729v1) for verified recovery distillation. Budget-aware human gating also has precedent in [ThriftyDAgger](https://proceedings.mlr.press/v164/hoque22a.html). Teacher–student architecture alone would not differentiate the work from existing distillation approaches such as [Fast-ThinkAct](https://arxiv.org/html/2601.09708v1).
+The closest methodological overlaps must be faced directly:
 
-The first implementation will share a compact temporal representation across nominal-failure and response-completion predictions. A router will use those estimates, uncertainty, applicability and remaining budgets to decide whether acquiring evidence or invoking the slow selector is worthwhile. Branch labels will use fixed downstream routines; the full escalating controller will be evaluated separately. This is a concrete implementation baseline, not yet an original algorithm.
+| Prior work | Relevant established capability | Consequence for this project |
+| --- | --- | --- |
+| [RESCUE](https://arxiv.org/html/2610.13516v1) | Restored-state counterfactual interventions and response-relative recoverability/value | Branching and learning that interventions can harm are insufficient differentiation |
+| [ForkCast](https://arxiv.org/html/2610.18650v1) | Compares frozen-policy continuation, re-observation and replanning using predicted futures | Multiple response choices and counterfactual scoring are insufficient differentiation |
+| [CheckVLA](https://arxiv.org/html/2607.26789v2) | Action-conditioned verification, calibrated unnecessary-first-intervention triggering and latency-aware repair | Neither latency accounting nor an alarm threshold is a new contribution |
+| [GUARD](https://arxiv.org/html/2611.23886v1) | Outcome-based gating and held-out harm control for frozen multimodal output corrections | A harm gate alone is insufficient; its static-prediction guarantee cannot simply be transferred to closed-loop robot trajectories |
 
-The decisive falsifier is that a tuned risk/uncertainty router or direct response-value learner, given the same information, actions and budgets, matches the proposed completion-versus-assistance trade-off on held-out episodes/tasks. A lack of information-specific benefit from re-observation, or of net benefit from slow diagnosis, would also invalidate the corresponding mechanism claim. By 14 December I will refine the exact missing capability relative to the closest methods with supervisor feedback. The current honest assessment is that the research question is worth testing, while method-level novelty remains unresolved.
+Verified recovery learning, selective reasoning and budget-aware human assistance also have direct precedents, recorded in the project novelty assessment/watch. Teacher-student distillation remains optional and is not an originality claim. The present empirical controller findings are groundwork, not evidence of a gap in these methods.
 
-The Day 2 review added particularly close work: [Reasoning on Call](https://arxiv.org/html/2611.26341v1) already combines event-triggered agent review with several execution repairs; [RoboIntervene](https://arxiv.org/html/2612.05133v1) learns intervention judgment and executable corrections; [CheckVLA](https://arxiv.org/html/2607.26789v2) explicitly handles latency-feasible repair. A [confidence-aware human recovery framework](https://emprise.cs.cornell.edu/modularhil/paper.pdf) also selects which module to query and whether to ask a human under workload costs. Neither adding more response categories nor adding latency costs resolves these overlaps.
+The contribution-decision block will specify one concrete mechanism, its nearest competitor, assumptions and a small rejection experiment before large-scale data collection. A possible target is empirical control of harmful intervention choices under changing physical execution states and assistance availability, while preserving useful rescue. A formal episode-level guarantee is not promised. The initial scope permits only one autonomous physical correction per episode; this cap does not by itself justify a claim about unrestricted repeated recovery or sequential risk control.
 
-**Recommended focus for supervisor discussion:** Can the supervisor learn which assistance will still work after its response delay, and select a feasible robot behavior while waiting? The proposed target is completion conditioned on response, delay and waiting behavior, rather than failure risk alone. This remains a candidate empirical/systems contribution, not a proven new algorithm or an accepted project pivot. Its first gate is to establish useful state-dependent differences under controlled delays and wait behaviors, then compare against equally delay-aware rules and direct learners. If those simpler methods explain the gains, the stronger mechanism claim is rejected. The detailed review identifies remaining full-text checks before this gap can be claimed.
+**Required falsifier:** if a direct response-value learner with ordinary held-out calibration/abstention, given the same inputs, outcome data, actions and budgets, matches the proposed completion-versus-harm/assistance trade-off, the stronger mechanism claim is unsupported. A tuned risk/uncertainty router is another required baseline. Sensing must show information-specific benefit beyond matched motion/wait controls; the slow selector must add net value beyond simpler selectors using the same response library.
+
+By 14 December I seek a supervisor decision on whether the precise distinction is worth pursuing and what comparison would reject it. The broad research problem is concrete; methodological novelty remains unresolved. Delay and waiting behavior are experimental factors, not an accepted standalone novelty claim.
 
 ## December work programme
 
@@ -89,20 +100,20 @@ Available focused effort is 20–30 hours/week. For the remaining December perio
 
 | Dates | Work | Deliverable and decision point |
 | --- | --- | --- |
-| **12–14 Dec** | Freeze outcome/precursor definitions; specify five response contracts; complete the closest-work comparison and falsifying test | Supervisor brief and contribution statement. Resolve scope/originality concerns before large-scale training |
-| **15–21 Dec** | Inspect failure mechanisms on independent initial states; implement two bounded local corrections, one evidence-acquisition protocol, and structured slow diagnosis; benchmark GPU access | Response-opportunity report showing whether different responses have distinct useful effects |
-| **22–28 Dec** | Freeze task/episode splits; extend logging; collect the first verified outcome dataset; train risk-only and response-value baselines; build the five-status router and operator-request interface | Reproducible dataset manifest, first models, and a functioning simulation prototype |
-| **29–31 Dec** | Run an integrated development comparison, check clean-task harm and response costs, and analyse failures | December results memo, initial paper figures/method outline, and a revised January plan based on evidence |
+| **12–14 Dec** | Finish outcome/response definitions; run the bounded opportunity screen when resources permit; choose one precise contribution and rejection test | Supervisor brief and contribution statement. Resolve scope/originality concerns before large-scale training |
+| **15–21 Dec** | Validate one correction first, then test a second mechanism-specific candidate; test evidence acquisition and bounded slow selection; measure cluster throughput | Response-opportunity report showing whether different responses have distinct useful effects |
+| **22–28 Dec** | If response/contribution gates pass, freeze splits and protocols, collect staged outcomes, train risk-only/direct-value baselines and the candidate monitor; integrate the five-status interface | Reproducible dataset manifest, first models, and a functioning simulation prototype |
+| **29–31 Dec** | Run the supported development comparison, audit intervention harm and costs, and document unsupported response routes | December results memo, initial paper figures/method outline, and a revised January plan based on evidence |
 
 ### Explicit targets for 31 December
 
 1. An executable experimental specification covering all five statuses, response budgets, applicability, verification, and outcomes.
-2. A failure-mechanism record and two tested local-recovery candidates, with both rescue and harm results.
+2. A failure-mechanism record and two versioned local-correction candidates tested for applicability, rescue and harm; do not claim both are effective if the data disagree.
 3. A tested evidence-acquisition procedure and a bounded slow-diagnosis interface, or a clear account of why the proposed procedures did not help.
-4. A first response-outcome dataset with pinned configurations, task/episode splits, seeds, and finite-sample outcome counts.
-5. First failure-risk and response-value predictors, an integrated router, and development-only comparisons.
+4. A first response-outcome dataset with pinned configurations, task/episode splits, seeds and finite-sample outcome counts, conditional on meaningful response opportunities.
+5. First failure-risk and direct response-value baselines, plus the candidate router and development-only comparisons if the contribution gate is passed. If it fails, report the rejection and revised scope rather than train a knowingly redundant system.
 6. An implemented S5 request path and operator protocol. A small measured simulation operator pilot is targeted for the early-January integration block; an emitted request alone is not credited as a successful rescue.
-7. A December evidence memo and an updated manuscript outline. The first complete paper draft is targeted for 10 January.
+7. A December evidence memo and an updated manuscript outline. The first complete simulation manuscript draft is targeted for 10 January, contingent on the December contribution/evidence gates; the submission-ready paper requires later validation.
 
 ## Experimental controls and evaluation
 
@@ -110,7 +121,7 @@ The starting platform remains frozen pi0.5 and LIBERO Spatial, expanding to Goal
 
 All checkpoints and branches from a source episode remain in one partition; task-generalization claims will use monitor-task-disjoint evaluation. Existing pilot tasks are development data. Final-test tasks and configurations will not be used to tune the router or its thresholds.
 
-Controllers will include always-continue, a tuned fixed escalation ladder, matched risk/uncertainty escalation, a direct response-value learner, and the proposed mechanism. The slow route will be compared with simpler strategy selection using the same permitted actions. If distillation is used, the same student trained directly on the verified outcomes is an essential comparison.
+Controllers will include always-continue, a tuned fixed escalation ladder, matched risk/uncertainty escalation, a direct response-value learner with ordinary held-out calibration/abstention, and the proposed mechanism. The slow route will be compared with simpler strategy selection using the same permitted actions. If distillation is used, the same student trained directly on the verified outcomes is an essential comparison.
 
 The primary result is task completion versus assistance burden: operator active time/request rate, slow-diagnosis calls/time, and total execution time. I will also report clean-task degradation, intervention rescue/harm, prediction/calibration quality, episode-level false interventions, and status-specific ablations. Lower human usage is not treated as an improvement if completion deteriorates beyond the declared comparison margin.
 
@@ -120,7 +131,7 @@ Re-observation must supply and use new information; a pause alone is a control. 
 
 The RTX 5080 already supports local development and policy inference, but it is shared: the Day 2 process check found active ECM27 simulations and policy workers using approximately 12.5 GB of its 16.3 GB reported memory. New project GPU work is deferred while that workload runs; CPU-only protocol and writing work can proceed. Two university NVIDIA A800 80 GB GPUs are available subject to advance coordination; the environment, queue limits and throughput have not yet been inspected. I will request an allocation for a defined pilot before scheduling larger generation/training jobs.
 
-The first automated labeling allocation is up to 20,160 branches, conditional on response validity and measured throughput. This is a planning ceiling rather than a statistical sample-size guarantee. Data collection will be staged rather than launched in full before the response protocols work.
+No large branch allocation is scheduled yet. First complete the 16-episode nominal opportunity screen. The next response pilot is capped at 12 development checkpoints and up to 108 continuations (continue plus up to two available corrections, three declared policy samples), using a predeclared mixture of clean and failing source states. This is procedure development, not a powered efficacy comparison or a calibration dataset. Subsequent sample sizes depend on independent episode counts, observed failure prevalence, response costs and measured throughput; declare them before the confirmatory comparison.
 
 The main risks are insufficient differentiation from existing work, ineffective recovery actions, an unhelpful distinction between evidence acquisition and deliberate diagnosis, and inaccurate assumptions about human availability or timing. Each has an early check. A complex teacher will be removed if it provides no benefit; ineffective response implementations will be revised before training expands. Online experience-library growth, continual policy updating, unrestricted recovery generation, and universal physical-irrecoverability claims are outside the December scope.
 
