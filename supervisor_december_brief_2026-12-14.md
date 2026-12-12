@@ -96,6 +96,8 @@ By 14 December I seek a supervisor decision on whether the precise distinction i
 
 ## December work programme
 
+**Interim report milestone:** writing begins on 15 December, alongside experiments. By 14 December I will prepare the problem statement, literature comparison, response definitions, proposed method/evaluation outline and verified preliminary evidence. Positive recovery results are not a prerequisite for starting the report. The working chapter plan is in `interim_report_outline.md`; the university template, word/page limit and submission deadline remain to be confirmed. Reserve writing time within the agreed weekly effort.
+
 Available focused effort is 20–30 hours/week. For the remaining December period, the working allocation is approximately 60–85 hours, including contingency. This supports a bounded prototype and first comparison; it does not assume that every hardware or human-assistance claim will be validated by month-end.
 
 | Dates | Work | Deliverable and decision point |
