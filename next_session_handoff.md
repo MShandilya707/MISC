@@ -1,0 +1,87 @@
+# Resume here: clean policy diagnostic, then cluster access
+
+Prepared 13 December 2026, Asia/Singapore, during the overnight session. Mayank paused further execution until the next morning session and plans to pursue cluster access from the following day onward. Preserve that session ordering; no reminder or background job is scheduled.
+
+## Exact pause point
+
+- The 16-episode nominal screen succeeded in all cases; its 32 checkpoint controls are reported passed. The report and four selected numeric traces have been copied and checked. There are 20 successes across the two fresh nominal collections, not a failed-class training dataset.
+- The dropout pilot is implemented for four fixed cases, clean/5/15-step conditions and two identical repeats. It is not a recovery strategy or a predictor training run.
+- The first remote attempt, `~/misc/runs/gripper_dropout_20261212T173852_215195Z`, stopped in its first clean condition: a new pre-fault action differed from the saved nominal reference beyond 1e-7. Input/seed checks had not raised before that action check. **No fault condition was reached.** The mismatch magnitude/cause is not yet known.
+- Commit `ba48be4` adds detailed mismatch measurements and `--diagnostic-only`. Twelve local tests and Python 3.8 syntax checks pass. The diagnostic has not been run remotely.
+- At the last GitHub check, remote main was `5d8f227`; `ba48be4` and this handoff therefore require a user-terminal push. Do not pull the old remote and assume the diagnostic option is present.
+- Source traces, tolerances, policy weights and fault semantics have not been altered to make a control pass. Fixed-action physics replay and reproducibility of newly inferred actions are separate checks.
+
+## End-of-session housekeeping
+
+If the dedicated pi05 policy-server terminal is still running, stop **only that foreground server** with Ctrl+C to release the shared GPU overnight. Do not stop other projects, Reemo, desktop or monitoring services. The pilot client has already exited with an error. Keep its failed run folder and logs; they are control/infrastructure evidence, not manipulation-failure labels.
+
+No remote process has been stopped by the assistant. A morning server restart must be recorded as a fresh process; it is not assumed to reproduce historical JAX outputs exactly.
+
+## Next morning: bounded diagnostic first
+
+1. Push pending commits from Windows PowerShell:
+
+```powershell
+git -C "C:\Users\mayan\OneDrive\Pictures\Documents\ChatGPT\Experimental AAV Stuff\misc" push
+```
+
+2. On aav-sim, pull and check both memory and actual processes/port:
+
+```bash
+git -C "$HOME/misc/code" pull --ff-only
+nvidia-smi
+ss -ltnp 'sport = :18765'
+```
+
+Use an agreed uninterrupted slot. Do not restart the large policy alongside an occupied GPU or terminate unrelated jobs. If the matching server is already listening, reuse it. If it is absent and resources are available, use one dedicated terminal:
+
+```bash
+cd "$HOME/misc/openpi"
+XLA_PYTHON_CLIENT_PREALLOCATE=false \
+uv run --no-sync python "$HOME/misc/code/serve_seeded_policy.py" --port 18765
+```
+
+Wait for `Seeded policy ready at 127.0.0.1:18765`.
+
+3. In the simulator terminal run **only** the clean diagnostic:
+
+```bash
+cd "$HOME/misc/openpi"
+mkdir -p "$HOME/misc/logs"
+set -o pipefail
+misc_diag_log="$HOME/misc/logs/dropout_clean_diagnostic_$(date -u +%Y%m%dT%H%M%SZ).log"
+
+examples/libero/.venv/bin/python -u \
+  "$HOME/misc/code/screen_gripper_dropout.py" \
+  --run "$HOME/misc/runs/independent_trunks_20261212T161452_666901Z" \
+  --diagnostic-only \
+  2>&1 | tee "$misc_diag_log"
+```
+
+This runs one clean source case, with no injected fault. At an action mismatch, it prints/saves `ACTION MISMATCH DIAGNOSTIC`: step, per-component errors, reference/current action, input hashes, acknowledged seed and two repeated calls with the same captured input. No extra physics action is applied after the mismatch. Keep the current server running while reviewing that diagnostic so its live repeatability can be assessed within the same process.
+
+4. Interpret before any full retry:
+
+| Observation | Next decision |
+| --- | --- |
+| Live repeated chunks agree but differ from history | Investigate/pin historical-versus-current runtime/model differences. If a fresh reference is needed, create and version it explicitly; do not overwrite the old source or silently loosen checks. |
+| Live repeated chunks differ despite identical inputs/key | Investigate inference RNG/state/backend repeatability before matched-seed outcome claims. |
+| Request hashes differ or state checks fail | Diagnose the input/state reconstruction separately; it is not evidence about a gripper fault. |
+| Clean diagnostic reproduces history | Review the saved control and then decide whether the full 24-continuation pilot can resume. A one-case diagnostic is not validation of all four sources. |
+
+Keep the first debugging block bounded to roughly one focused hour, then reassess the cause and smallest next test rather than repeatedly rerunning the full pilot. Do not change a threshold merely until a test passes.
+
+## Following day onward: university cluster
+
+Mayank will coordinate access; no allocation or message has been initiated by the assistant. Request one A800 80 GB for the first environment/inference pilot; use both only when a measured workload benefits. Confirm the SSH/login method, scheduler/submission template, GPU allocation, wall time and storage constraints.
+
+Preflight the Linux environment and keep source/model versions pinned. Recreate the policy and simulator environments; do not copy virtual environments. Copy explicit artifacts with checksums. Existing manifests contain aav-sim absolute paths, so add an explicit mapping/new-host manifest rather than rewriting history. Rerun the relevant state/image/policy controls before claiming cross-machine equivalence or combining results.
+
+Cluster access addresses availability; it does not automatically solve the policy-reproduction discrepancy. Preserve that distinction in the research record.
+
+## Writing and scientific priorities remain
+
+- Professor discussion brief by 14 December; main contribution and strongest falsifier still need a defensible decision.
+- Interim-report writing starts 15 December, using `interim_report_outline.md` while experiments continue.
+- No more nominal seed expansion, hold gain sweeps, large branch generation or monitor training until the current evidence/opportunity gates are resolved.
+- All five operating responses remain intended scope; no reliable recovery suite, calibrated harm guarantee or novel method has yet been demonstrated.
