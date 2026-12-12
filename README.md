@@ -1,5 +1,7 @@
 # misc
 
+GitHub remote: `https://github.com/MShandilya707/MISC.git`. Use HTTPS for Git operations. SSH access to execution hosts remains a separate connection.
+
 Research code and protocols for failure prediction and intervention selection around a frozen vision-language-action policy. Current development uses pi0.5 and LIBERO; the intended responses are continue, acquire evidence, bounded local correction, deliberate strategy selection and human assistance.
 
 This is a developing experimental platform. The response definitions and implementation candidates are not yet validated strategies, five-status ground-truth labels or a demonstrated new method. See `novelty_watch.md` for the working contribution and unresolved comparisons.
