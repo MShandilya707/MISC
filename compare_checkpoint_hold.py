@@ -26,6 +26,10 @@ STEPS = 5
 TRANSLATION_INPUT_NORM_CAP = 0.2
 ROTATION_INPUT_NORM_CAP = 0.2
 ORIENTATION_REFRESH_RAD = 1e-6
+# robosuite 1.4.1 quat2mat explicitly casts its quaternion to float32.
+# Eight float32 epsilons allow that arithmetic error; this is a matrix-element
+# tolerance, not an allowed physical pose drift or a relaxed replay threshold.
+ORIENTATION_MATRIX_ATOL = 8 * 1.1920928955078125e-7
 
 
 def limit_norm(vector, cap, np):
@@ -33,16 +37,31 @@ def limit_norm(vector, cap, np):
     return vector * min(1.0, cap / norm) if norm else vector.copy()
 
 
-def orientation_convention(helper, Rotation, np):
-    current = Rotation.from_euler('xyz', [.23, -.31, .17]).as_matrix()
-    delta = np.array([.013, -.021, .008])
-    actual = np.asarray(helper(delta, current))
-    update = Rotation.from_rotvec(delta).as_matrix()
-    matches = [name for name, expected in (('left', update @ current),
-                                          ('right', current @ update))
-               if np.allclose(actual, expected, rtol=0, atol=1e-10)]
+def orientation_diagnostics(helper, Rotation, np):
+    errors = {'left': 0., 'right': 0.}
+    cases = (([.23, -.31, .17], [.013, -.021, .008]),
+             ([-.41, .19, .37], [-.017, .009, .023]),
+             ([.11, .43, -.29], [.019, .015, -.011]))
+    for angles, change in cases:
+        current = Rotation.from_euler('xyz', angles).as_matrix()
+        delta = np.asarray(change)
+        actual = np.asarray(helper(delta, current))
+        if actual.shape != (3, 3) or not np.isfinite(actual).all():
+            raise ValueError('Installed orientation helper returned an invalid matrix')
+        update = Rotation.from_rotvec(delta).as_matrix()
+        for name, expected in (('left', update @ current), ('right', current @ update)):
+            errors[name] = max(errors[name], float(np.max(np.abs(actual - expected))))
+    return {'matrix_element_atol': ORIENTATION_MATRIX_ATOL,
+            'tested_rotations': len(cases), 'maximum_matrix_errors': errors}
+
+
+def orientation_convention(helper, Rotation, np, diagnostics=None):
+    diagnostics = diagnostics or orientation_diagnostics(helper, Rotation, np)
+    matches = [name for name, error in diagnostics['maximum_matrix_errors'].items()
+               if error <= ORIENTATION_MATRIX_ATOL]
     if len(matches) != 1:
-        raise ValueError('Unrecognized installed orientation-update convention')
+        raise ValueError('Unrecognized/ambiguous orientation update: errors={} tolerance={}'.format(
+            diagnostics['maximum_matrix_errors'], ORIENTATION_MATRIX_ATOL))
     return matches[0]
 
 
@@ -87,8 +106,10 @@ def hold_probe(env, snapshot, mode, grip, destination, goals, audit, spec,
             or controller.position_limits is not None or controller.orientation_limits is not None):
         raise ValueError('Unexpected pose controller/scaling; no hold action executed')
     helper = controller.set_goal.__func__.__globals__['set_goal_orientation']
-    convention = orientation_convention(helper, Rotation, np)
     (destination / 'orientation_helper.txt').write_text(inspect.getsource(helper), encoding='utf-8')
+    diagnostics = orientation_diagnostics(helper, Rotation, np)
+    audit.write_json(destination / 'orientation_preflight.json', diagnostics)
+    convention = orientation_convention(helper, Rotation, np, diagnostics)
     anchor_pos = np.array(obs['robot0_eef_pos'], copy=True)
     anchor_q = np.array(obs['robot0_eef_quat'], copy=True)
     # Check inversion against the installed pure helper before executing motion.
@@ -96,7 +117,8 @@ def hold_probe(env, snapshot, mode, grip, destination, goals, audit, spec,
     test_obs['robot0_eef_quat'] = (Rotation.from_rotvec([.002, -.003, .001]) * Rotation.from_quat(anchor_q)).as_quat()
     test_action, _ = feedback_action(test_obs, anchor_pos, anchor_q, grip, convention, Rotation, np)
     predicted = helper(test_action[3:6] * .5, Rotation.from_quat(test_obs['robot0_eef_quat']).as_matrix())
-    if not np.allclose(predicted, Rotation.from_quat(anchor_q).as_matrix(), rtol=0, atol=1e-10):
+    inverse_error = float(np.max(np.abs(predicted - Rotation.from_quat(anchor_q).as_matrix())))
+    if inverse_error > ORIENTATION_MATRIX_ATOL:
         raise RuntimeError('Rotation-feedback inversion does not match installed helper')
     model, data = audit.native_handles(env, mujoco)
     states, actions, positions, quats, fingers, flags = [], [], [], [], [], []
@@ -146,6 +168,7 @@ def hold_probe(env, snapshot, mode, grip, destination, goals, audit, spec,
            'limit_is_post_step': True, 'benchmark_success_at_end_offline': bool(env.check_success()),
            'anchor_position_m': anchor_pos.tolist(), 'anchor_quaternion_xyzw': anchor_q.tolist(),
            'orientation_convention': convention,
+           'orientation_inverse_matrix_error': inverse_error,
            'approximate_terminal_eef_speed_m_s': float(np.linalg.norm(positions[-1] - positions[-2]) * 20),
            'capped_translation_steps': sum(f['translation_input_capped'] for f in flags),
            'capped_rotation_steps': sum(f['rotation_input_capped'] for f in flags),
@@ -206,6 +229,7 @@ def main():
               'translation_input_norm_cap': TRANSLATION_INPUT_NORM_CAP,
               'rotation_input_norm_cap': ROTATION_INPUT_NORM_CAP,
               'orientation_refresh_offset_rad': ORIENTATION_REFRESH_RAD,
+              'orientation_matrix_element_atol': ORIENTATION_MATRIX_ATOL,
               'post_step_displacement_limit_m': base.DISPLACEMENT_LIMIT_M,
               'scope': 'short simulation hold candidate; no recovery or deployable wait validation', 'rows': []}
     audit.write_json(output / 'report.json', report)

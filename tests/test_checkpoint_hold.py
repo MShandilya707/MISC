@@ -86,6 +86,20 @@ class HoldTests(unittest.TestCase):
         self.assertGreater(np.linalg.norm(action[3:6]), 0)
         self.assertEqual(action[-1], -1.002)
 
+    def test_float32_quaternion_helper(self):
+        def helper(delta, current):
+            q = Rotation.from_rotvec(delta).as_quat().astype(np.float32)
+            return Rotation.from_quat(q).as_matrix() @ current
+        diagnostics = hold.orientation_diagnostics(helper, Rotation, np)
+        self.assertGreater(diagnostics['maximum_matrix_errors']['left'], 1e-10)
+        self.assertLess(diagnostics['maximum_matrix_errors']['left'], hold.ORIENTATION_MATRIX_ATOL)
+        self.assertEqual(hold.orientation_convention(helper, Rotation, np), 'left')
+        self.assertGreater(diagnostics['maximum_matrix_errors']['right'], 100 * hold.ORIENTATION_MATRIX_ATOL)
+
+    def test_unknown_orientation_helper_rejected(self):
+        with self.assertRaises(ValueError):
+            hold.orientation_convention(lambda delta, current: np.eye(3), Rotation, np)
+
     def test_nonfinite_rejected(self):
         obs = {'robot0_eef_pos': np.array([np.nan, 0., 0.]),
                'robot0_eef_quat': np.array([0., 0., 0., 1.])}
