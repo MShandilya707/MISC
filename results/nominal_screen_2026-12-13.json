@@ -1,0 +1,180 @@
+{
+  "review_date": "2026-12-13",
+  "timezone": "Asia/Singapore",
+  "run_id": "independent_trunks_20261212T161452_666901Z",
+  "source_report_sha256": "399389b03319d99cf771c9e48d2d8aa984be371e6e537e51b05dd1d808414e60",
+  "episodes": 16,
+  "successes": 16,
+  "reported_replay_controls": 32,
+  "reported_all_replay_controls_match": true,
+  "episode_outcomes": [
+    {
+      "task_id": 4,
+      "init_state_id": 3,
+      "success": true,
+      "steps": 128,
+      "saved_checkpoints": [
+        45,
+        75
+      ]
+    },
+    {
+      "task_id": 4,
+      "init_state_id": 4,
+      "success": true,
+      "steps": 128,
+      "saved_checkpoints": [
+        45,
+        75
+      ]
+    },
+    {
+      "task_id": 4,
+      "init_state_id": 5,
+      "success": true,
+      "steps": 136,
+      "saved_checkpoints": [
+        45,
+        75
+      ]
+    },
+    {
+      "task_id": 4,
+      "init_state_id": 6,
+      "success": true,
+      "steps": 153,
+      "saved_checkpoints": [
+        45,
+        75
+      ]
+    },
+    {
+      "task_id": 4,
+      "init_state_id": 7,
+      "success": true,
+      "steps": 133,
+      "saved_checkpoints": [
+        45,
+        75
+      ]
+    },
+    {
+      "task_id": 4,
+      "init_state_id": 8,
+      "success": true,
+      "steps": 127,
+      "saved_checkpoints": [
+        45,
+        75
+      ]
+    },
+    {
+      "task_id": 4,
+      "init_state_id": 9,
+      "success": true,
+      "steps": 122,
+      "saved_checkpoints": [
+        45,
+        75
+      ]
+    },
+    {
+      "task_id": 4,
+      "init_state_id": 10,
+      "success": true,
+      "steps": 121,
+      "saved_checkpoints": [
+        45,
+        75
+      ]
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 3,
+      "success": true,
+      "steps": 120,
+      "saved_checkpoints": [
+        35,
+        75
+      ]
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 4,
+      "success": true,
+      "steps": 122,
+      "saved_checkpoints": [
+        35,
+        75
+      ]
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 5,
+      "success": true,
+      "steps": 115,
+      "saved_checkpoints": [
+        35,
+        75
+      ]
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 6,
+      "success": true,
+      "steps": 153,
+      "saved_checkpoints": [
+        35,
+        75
+      ]
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 7,
+      "success": true,
+      "steps": 113,
+      "saved_checkpoints": [
+        35,
+        75
+      ]
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 8,
+      "success": true,
+      "steps": 127,
+      "saved_checkpoints": [
+        35,
+        75
+      ]
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 9,
+      "success": true,
+      "steps": 119,
+      "saved_checkpoints": [
+        35,
+        75
+      ]
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 10,
+      "success": true,
+      "steps": 127,
+      "saved_checkpoints": [
+        35,
+        75
+      ]
+    }
+  ],
+  "verification_scope": "top-level manifest and four copied nominal traces; replay arrays and other 12 traces not independently copied/recomputed",
+  "copied_trace_sha256": {
+    "task_04_init_003": "5761fff5f9ad458d6740e0a8f1bfd6f4e20de558edd5ec655a09faff6df7cf87",
+    "task_04_init_004": "74571e9ff9cff709569080e84073a5b12b9c8e1e498d0b14601f0e9a3439a0c6",
+    "task_07_init_003": "f10965e0f9a81da757e781614589f71a799d9b7c4af12261a14eeed98bb025db",
+    "task_07_init_004": "9bf7884173b028915442ce023bbbaf3e6510838d4de90b7c0729d78427ca7665"
+  },
+  "decision": "stop adding nominal seeds; controlled stress protocol defined before execution; no failure-class training from these collections"
+}

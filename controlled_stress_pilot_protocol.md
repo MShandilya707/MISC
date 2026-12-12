@@ -1,6 +1,6 @@
 # Controlled stress pilot: transient gripper-close command dropout
 
-Protocol proposal prepared 13 December 2026, Asia/Singapore. Implementation and execution are pending. This follows the predeclared decision to stop extending nominal seeds if the 16-episode screen supplies no failures.
+Protocol prepared 13 December 2026, Asia/Singapore. Implementation is ready in `screen_gripper_dropout.py`; simulator execution is pending. This follows the predeclared decision to stop extending nominal seeds if the 16-episode screen supplies no failures.
 
 ## Trigger for this study
 
@@ -29,6 +29,8 @@ Start with one fault family instead of changing the camera, object physics and p
 
 The first four nominal development traces already inspected show finger opening decreasing after requested positive commands, consistent with +1 closing. Before executing on the new source cases, verify their gripper/controller implementation and recorded action/proprioception evidence. Do not assume action_spec alone proves the actuator semantics. Ineligible cases (no close event, insufficient remaining time or unsupported interface) are reported, not replaced after inspecting outcomes.
 
+The new four source traces have now been checked: first closing-command steps are 52, 54, 34 and 29 for (task 4/init 3), (4/4), (7/3), (7/4). The preceding five requested gripper inputs are negative in every case, and the opening proxy decreases after the positive command. The script also checks the live action specification, reference open command, controller/model identity and installed gripper interface, saving the formatter source without calling it for inspection (it may mutate state).
+
 ## Required controls and logging
 
 1. Preserve source/controller/policy/helper versions and verify the clean sham against the saved nominal actions, states, policy-query inputs and outcome. If it differs, stop before attributing a result to the fault.
@@ -45,3 +47,21 @@ The first four nominal development traces already inspected show finger opening 
 - Do not train or claim calibration from this pilot. Fault-induced failures must remain distinguished from natural failures, and any eventual training/evaluation protocol must test shortcuts and condition transfer.
 
 All five operating responses remain the intended system scope. This first fault family concerns grasp execution and does not validate re-observation, slow diagnosis, human takeover, or their relative value. Novelty and intervention benefit remain separate research gates.
+
+## Execution after pushing/pulling the committed implementation
+
+Reuse the matching seeded policy server from the nominal screen. The script checks server metadata and does not load another policy. In the simulator terminal:
+
+```bash
+git -C "$HOME/misc/code" pull --ff-only
+cd "$HOME/misc/openpi"
+set -o pipefail
+misc_dropout_log="$HOME/misc/logs/gripper_dropout_$(date -u +%Y%m%dT%H%M%SZ).log"
+
+examples/libero/.venv/bin/python -u \
+  "$HOME/misc/code/screen_gripper_dropout.py" \
+  --run "$HOME/misc/runs/independent_trunks_20261212T161452_666901Z" \
+  2>&1 | tee "$misc_dropout_log"
+```
+
+EGL/LIBERO defaults are set by the script if unset. Local tests cover the trigger window, no repeat injection, pose preservation, raw gripper inputs, clean-source matching, mismatch rejection, deterministic repeats and fixed replay with applied actions. A mocked plant is not a validation of physical effect; actual simulator results are still pending. New snapshots explicitly carry fault_runtime and an empty queue at selected query boundaries; old recovery-pilot loaders must not interpret them as ordinary nominal snapshots.
