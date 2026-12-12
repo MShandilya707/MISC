@@ -1,0 +1,395 @@
+{
+  "integrity": {
+    "traces": 32,
+    "videos": 64,
+    "pngs": 128,
+    "controls": 8
+  },
+  "maximum_repeat_array_error": 0.0,
+  "checkpoints": [
+    {
+      "task_id": 4,
+      "init_state_id": 1,
+      "checkpoint_step": 45,
+      "matched_steps": 5,
+      "modes": {
+        "zero_delta": {
+          "max_eef_displacement_at_matched_duration_mm": 12.852835399623434,
+          "max_orientation_change_at_matched_duration_deg": 1.650669359645302,
+          "bowl_displacement_at_matched_duration_mm": 0.0,
+          "gripper_bowl_contacts_start": 0,
+          "gripper_bowl_contacts_matched_end": 0,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.05312195793971727,
+          "contacts_full_executed_trace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "fixed_anchor": {
+          "max_eef_displacement_at_matched_duration_mm": 3.7824222279082753,
+          "max_orientation_change_at_matched_duration_deg": 0.9056096875257764,
+          "bowl_displacement_at_matched_duration_mm": 0.0,
+          "gripper_bowl_contacts_start": 0,
+          "gripper_bowl_contacts_matched_end": 0,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.023900613349449696,
+          "contacts_full_executed_trace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "task_id": 4,
+      "init_state_id": 1,
+      "checkpoint_step": 75,
+      "matched_steps": 5,
+      "modes": {
+        "zero_delta": {
+          "max_eef_displacement_at_matched_duration_mm": 13.775022884894433,
+          "max_orientation_change_at_matched_duration_deg": 3.399242246140385,
+          "bowl_displacement_at_matched_duration_mm": 8.922144337180915,
+          "gripper_bowl_contacts_start": 8,
+          "gripper_bowl_contacts_matched_end": 0,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.03883062824407206,
+          "contacts_full_executed_trace": [
+            8,
+            7,
+            6,
+            6,
+            6,
+            0
+          ]
+        },
+        "fixed_anchor": {
+          "max_eef_displacement_at_matched_duration_mm": 13.071742284530853,
+          "max_orientation_change_at_matched_duration_deg": 1.9630762098413828,
+          "bowl_displacement_at_matched_duration_mm": 9.548087593961245,
+          "gripper_bowl_contacts_start": 8,
+          "gripper_bowl_contacts_matched_end": 3,
+          "full_steps": 5,
+          "translation_capped_steps": 3,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.02453003849672702,
+          "contacts_full_executed_trace": [
+            8,
+            6,
+            6,
+            6,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "task_id": 4,
+      "init_state_id": 2,
+      "checkpoint_step": 45,
+      "matched_steps": 5,
+      "modes": {
+        "zero_delta": {
+          "max_eef_displacement_at_matched_duration_mm": 2.1584828733053554,
+          "max_orientation_change_at_matched_duration_deg": 3.327500629804471,
+          "bowl_displacement_at_matched_duration_mm": 4.225249037874972,
+          "gripper_bowl_contacts_start": 0,
+          "gripper_bowl_contacts_matched_end": 0,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.007248327607499963,
+          "contacts_full_executed_trace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "fixed_anchor": {
+          "max_eef_displacement_at_matched_duration_mm": 1.7913462934347943,
+          "max_orientation_change_at_matched_duration_deg": 0.7421485419710996,
+          "bowl_displacement_at_matched_duration_mm": 2.365112339679786,
+          "gripper_bowl_contacts_start": 0,
+          "gripper_bowl_contacts_matched_end": 0,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.01169844433524899,
+          "contacts_full_executed_trace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "task_id": 4,
+      "init_state_id": 2,
+      "checkpoint_step": 75,
+      "matched_steps": 5,
+      "modes": {
+        "zero_delta": {
+          "max_eef_displacement_at_matched_duration_mm": 12.444003468254431,
+          "max_orientation_change_at_matched_duration_deg": 1.104126387572419,
+          "bowl_displacement_at_matched_duration_mm": 10.910411189354116,
+          "gripper_bowl_contacts_start": 8,
+          "gripper_bowl_contacts_matched_end": 8,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.020151375326148812,
+          "contacts_full_executed_trace": [
+            8,
+            8,
+            8,
+            8,
+            8,
+            8
+          ]
+        },
+        "fixed_anchor": {
+          "max_eef_displacement_at_matched_duration_mm": 8.643321508472479,
+          "max_orientation_change_at_matched_duration_deg": 1.0196351928622098,
+          "bowl_displacement_at_matched_duration_mm": 5.5793588933867335,
+          "gripper_bowl_contacts_start": 8,
+          "gripper_bowl_contacts_matched_end": 8,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.02551253134087108,
+          "contacts_full_executed_trace": [
+            8,
+            8,
+            8,
+            8,
+            8,
+            8
+          ]
+        }
+      }
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 1,
+      "checkpoint_step": 35,
+      "matched_steps": 5,
+      "modes": {
+        "zero_delta": {
+          "max_eef_displacement_at_matched_duration_mm": 5.220442801362577,
+          "max_orientation_change_at_matched_duration_deg": 3.8374416952585,
+          "bowl_displacement_at_matched_duration_mm": 0.6540474465185364,
+          "gripper_bowl_contacts_start": 8,
+          "gripper_bowl_contacts_matched_end": 9,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.025916907279138854,
+          "contacts_full_executed_trace": [
+            8,
+            7,
+            8,
+            8,
+            7,
+            9
+          ]
+        },
+        "fixed_anchor": {
+          "max_eef_displacement_at_matched_duration_mm": 5.509509875859225,
+          "max_orientation_change_at_matched_duration_deg": 1.0158767760311804,
+          "bowl_displacement_at_matched_duration_mm": 0.32571699153194666,
+          "gripper_bowl_contacts_start": 8,
+          "gripper_bowl_contacts_matched_end": 9,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.007945162300981783,
+          "contacts_full_executed_trace": [
+            8,
+            6,
+            7,
+            8,
+            9,
+            9
+          ]
+        }
+      }
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 1,
+      "checkpoint_step": 75,
+      "matched_steps": 4,
+      "modes": {
+        "zero_delta": {
+          "max_eef_displacement_at_matched_duration_mm": 16.12100380306555,
+          "max_orientation_change_at_matched_duration_deg": 1.860362412249496,
+          "bowl_displacement_at_matched_duration_mm": 14.266247055959157,
+          "gripper_bowl_contacts_start": 7,
+          "gripper_bowl_contacts_matched_end": 7,
+          "full_steps": 4,
+          "translation_capped_steps": 0,
+          "stop_reason": "post_step_displacement_limit",
+          "terminal_speed_over_final_executed_interval_m_s": 0.05886082248877298,
+          "contacts_full_executed_trace": [
+            7,
+            7,
+            7,
+            7,
+            7
+          ]
+        },
+        "fixed_anchor": {
+          "max_eef_displacement_at_matched_duration_mm": 13.059806361723949,
+          "max_orientation_change_at_matched_duration_deg": 2.0070487606620917,
+          "bowl_displacement_at_matched_duration_mm": 11.208304212411619,
+          "gripper_bowl_contacts_start": 7,
+          "gripper_bowl_contacts_matched_end": 7,
+          "full_steps": 5,
+          "translation_capped_steps": 2,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.02797735639579345,
+          "contacts_full_executed_trace": [
+            7,
+            7,
+            7,
+            7,
+            7,
+            7
+          ]
+        }
+      }
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 2,
+      "checkpoint_step": 35,
+      "matched_steps": 5,
+      "modes": {
+        "zero_delta": {
+          "max_eef_displacement_at_matched_duration_mm": 13.871800336930795,
+          "max_orientation_change_at_matched_duration_deg": 0.32131617332151463,
+          "bowl_displacement_at_matched_duration_mm": 0.44786135246228154,
+          "gripper_bowl_contacts_start": 0,
+          "gripper_bowl_contacts_matched_end": 2,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.020477925880958377,
+          "contacts_full_executed_trace": [
+            0,
+            0,
+            0,
+            2,
+            2,
+            2
+          ]
+        },
+        "fixed_anchor": {
+          "max_eef_displacement_at_matched_duration_mm": 8.566430615252747,
+          "max_orientation_change_at_matched_duration_deg": 0.9920800314410865,
+          "bowl_displacement_at_matched_duration_mm": 0.0,
+          "gripper_bowl_contacts_start": 0,
+          "gripper_bowl_contacts_matched_end": 0,
+          "full_steps": 5,
+          "translation_capped_steps": 0,
+          "stop_reason": "probe_complete",
+          "terminal_speed_over_final_executed_interval_m_s": 0.01109303729036835,
+          "contacts_full_executed_trace": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "task_id": 7,
+      "init_state_id": 2,
+      "checkpoint_step": 75,
+      "matched_steps": 3,
+      "modes": {
+        "zero_delta": {
+          "max_eef_displacement_at_matched_duration_mm": 16.91754891471938,
+          "max_orientation_change_at_matched_duration_deg": 1.6785250938978475,
+          "bowl_displacement_at_matched_duration_mm": 15.182383703423811,
+          "gripper_bowl_contacts_start": 8,
+          "gripper_bowl_contacts_matched_end": 10,
+          "full_steps": 3,
+          "translation_capped_steps": 0,
+          "stop_reason": "post_step_displacement_limit",
+          "terminal_speed_over_final_executed_interval_m_s": 0.07630314105012051,
+          "contacts_full_executed_trace": [
+            8,
+            9,
+            9,
+            10
+          ]
+        },
+        "fixed_anchor": {
+          "max_eef_displacement_at_matched_duration_mm": 14.707773541104162,
+          "max_orientation_change_at_matched_duration_deg": 1.807322992529166,
+          "bowl_displacement_at_matched_duration_mm": 12.837390444463614,
+          "gripper_bowl_contacts_start": 8,
+          "gripper_bowl_contacts_matched_end": 10,
+          "full_steps": 4,
+          "translation_capped_steps": 2,
+          "stop_reason": "post_step_displacement_limit",
+          "terminal_speed_over_final_executed_interval_m_s": 0.03775176332518995,
+          "contacts_full_executed_trace": [
+            8,
+            9,
+            9,
+            10,
+            10
+          ]
+        }
+      }
+    }
+  ],
+  "review_version": 1,
+  "run_id": "hold_comparison_20261212T143855_964579Z",
+  "review_date": "2026-12-12",
+  "timezone": "Asia/Singapore",
+  "artifact_report_sha256": "863fe2c68b1971a6448b7e305a63911551fe6e6ed3e712393c7d631b840489d8",
+  "execution_git_commit": "8b665df8a35f5b203f90833d9eb4afef4fa29011",
+  "script_sha256": "4628b5919754644a8ccba9b7f9b70b513361c247f9c5582f570fbe09efe23e82",
+  "shared_driver_sha256": "5deacb5b57f8710571626d9e13ff68fb2ee404ec0537a64904e849810f451533",
+  "source_collection_report_sha256": "c93c2ca0026fa7270a86d6c422798253a263c466a75650c9266ed5d978dec1b7",
+  "artifact_location_on_execution_host": "/home/robotx/misc/runs/hold_comparison_20261212T143855_964579Z",
+  "matched_translation_improved_checkpoints": 7,
+  "matched_orientation_improved_checkpoints": 5,
+  "limitations": [
+    "eight selected development checkpoints, correlated within four nominal episodes",
+    "native contact counts do not certify a secure or load-bearing grasp",
+    "32 aligned offline logs verified; all images/videos decoded but only selected images visually inspected",
+    "five steps maximum, no policy continuation or human wait tested",
+    "post-step stop can overshoot 15 mm; unequal full durations must be respected",
+    "fixed-anchor v1 remains an experimental candidate, not a universal wait controller"
+  ]
+}
