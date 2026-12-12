@@ -1,0 +1,17 @@
+# Source-file byte hashes are checked by the experiment harness.
+# Keep Windows and Linux checkouts on the same LF line endings.
+* text=auto eol=lf
+*.py text eol=lf
+*.md text eol=lf
+*.sh text eol=lf
+*.json text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.png binary
+*.jpg binary
+*.pdf binary
+*.npz binary
+*.pkl binary
+*.mp4 binary

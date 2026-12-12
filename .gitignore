@@ -1,0 +1,52 @@
+# Experimental artifacts and model/data storage
+/runs/
+/logs/
+/cache/
+/data/
+/checkpoints/
+/openpi/
+/libero-config/
+/tmp/
+
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Bulk artifacts belong in external storage, with reviewed manifests in Git
+*.npz
+*.npy
+*.pkl
+*.pickle
+*.pt
+*.pth
+*.safetensors
+*.mp4
+*.avi
+*.mkv
+*.zip
+*.tar
+*.tar.gz
+*.log
+
+# Machine configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+credentials.json
+token.json
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

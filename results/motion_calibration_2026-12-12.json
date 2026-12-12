@@ -1,0 +1,29 @@
+{
+  "review_version": 1,
+  "run_id": "motion_calibration_20261212T133356_338516Z",
+  "review_date": "2026-12-12",
+  "timezone": "Asia/Singapore",
+  "execution_host": "aav-sim",
+  "artifact_location_on_execution_host": "/home/robotx/misc/runs/motion_calibration_20261212T133356_338516Z",
+  "artifact_report_sha256": "435cb89d989f60a65df7e28a2278129330404bb3b2aa35f7c98b97df7bd461a2",
+  "calibration_script_sha256": "5deacb5b57f8710571626d9e13ff68fb2ee404ec0537a64904e849810f451533",
+  "source_collection_report_sha256": "c93c2ca0026fa7270a86d6c422798253a263c466a75650c9266ed5d978dec1b7",
+  "checkpoint_count": 8,
+  "probe_cells": 24,
+  "repetitions_per_cell": 2,
+  "verified_numeric_traces": 48,
+  "verified_video_count": 96,
+  "verified_png_count": 192,
+  "saved_nominal_replay_controls_passed": 8,
+  "maximum_duplicate_array_error": 0.0,
+  "displacement_stop_cells": 9,
+  "zero_delta_stop_cells": 2,
+  "limitations": [
+    "selected nominal development checkpoints; no efficacy or generalization claim",
+    "15 mm displacement stop evaluated after each step; overshoot possible",
+    "zero delta is not fixed-anchor hold",
+    "no calibrated applicability predictor or verified recovery strategy",
+    "external artifacts require a separate durable backup"
+  ],
+  "review_document": "motion_calibration_review_2026-12-12.md"
+}
