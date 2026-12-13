@@ -1,5 +1,30 @@
 # Resume here: dropout screen against the completed session reference
 
+## Latest blocker and corrected execution
+
+The retry `gripper_dropout_20261213T121634_274214Z` stopped at step zero with maximum action error 0.000457672363 and exact repeated live chunks. Mayank confirmed the policy server **was restarted** after the 08:26 UTC reference collection. This retry therefore does not test the intended same-process comparison. The restart is a protocol break; the numerical mechanism behind cross-process drift is still unknown. No fault result has been established.
+
+The harness now enforces the session-reference process identity (PID, start ticks, boot ID) and reference-report hash before simulator imports, then before/after every rollout. A stale server is rejected before the first simulation condition. Report schema 3 records this session control. Legacy historical collections without lineage remain usable for `--diagnostic-only`, but a full fault screen requires session lineage. Tolerances, collector, source helpers, fault design and policy adapter are unchanged.
+
+After pushing and pulling the new committed code, use the currently running server and run the following in the simulator terminal. `--screen-after` collects the same four nominal cases and immediately launches the existing 24-continuation screen only if all four succeed and the same server is still active. All clean/repeat checks remain mandatory. A nominal failure is retained and stops the automatic launch; no replacement cases are selected.
+
+```bash
+cd "$HOME/misc/openpi"
+mkdir -p "$HOME/misc/logs"
+set -o pipefail
+misc_session_log="$HOME/misc/logs/reference_and_dropout_$(date -u +%Y%m%dT%H%M%SZ).log"
+examples/libero/.venv/bin/python -u \
+  "$HOME/misc/code/collect_session_reference.py" \
+  --history-run "$HOME/misc/runs/independent_trunks_20261212T161452_666901Z" \
+  --diagnostic-run "$HOME/misc/runs/gripper_dropout_20261213T074104_656418Z" \
+  --screen-after \
+  2>&1 | tee "$misc_session_log"
+```
+
+Keep the server running throughout. If a clean mismatch occurs with verified unchanged process identity, stop refreshing references and investigate within-process inference/state behavior. No successful same-process full clean control has yet been demonstrated remotely.
+
+## Earlier completed reference (superseded for a restarted server)
+
 Latest console evidence, 13 December: `session_reference_20261213T082618_879689Z/collection` completed with four successes (134, 127, 119, 123 steps for 4/3, 4/4, 7/3, 7/4) and 8/8 recorded-action replay controls matched. The wrapper also printed completion after its server-identity checks. These are user-supplied execution results; the new raw artifacts have not been copied/independently inspected locally. This reference is separate from the historical nominal screen, with repeated case IDs rather than four new independent cases.
 
 Keep the same policy server running. Run the existing `screen_gripper_dropout.py` with `--run "$HOME/misc/runs/session_reference_20261213T082618_879689Z/collection"`, without `--diagnostic-only`. It checks two clean shams for each source before that source's 5/15-step conditions, then audits repeated trajectories and available recorded-action replays. This is the predeclared 24-continuation fault screen, not an intervention trial. Stop on a clean mismatch; preserve errors and do not relax tolerances. The historical-versus-current inference cause is still unresolved. No code change or new implementation test is required for this command.

@@ -22,6 +22,7 @@ import sys
 import traceback
 
 import calibrate_checkpoint_motion as base
+import collect_session_reference as session_reference
 
 
 CASES = ((4, 3), (4, 4), (7, 3), (7, 4))
@@ -348,6 +349,9 @@ def main():
     if subprocess.run(['git', 'status', '--porcelain'], cwd=str(code_dir), check=True,
                        capture_output=True, text=True).stdout.strip():
         raise ValueError('Commit code before running this pilot')
+    session_control = None
+    if not args.diagnostic_only or (args.run / 'reference_lineage.json').is_file():
+        session_control = session_reference.validate_session_reference(args.run, args.port)
     for key, value in (('LIBERO_CONFIG_PATH', str(Path.home() / 'misc/libero-config')),
                        ('MUJOCO_GL', 'egl'), ('PYOPENGL_PLATFORM', 'egl')):
         os.environ.setdefault(key, value)
@@ -376,11 +380,13 @@ def main():
     cases = CASES[:1] if args.diagnostic_only else CASES
     durations = (0,) if args.diagnostic_only else DURATIONS
     repetitions = 1 if args.diagnostic_only else 2
-    report = {'gripper_dropout_version': 2, 'completed': False, 'git_commit': commit, 'git_dirty': False,
+    report = {'gripper_dropout_version': 3, 'completed': False, 'git_commit': commit, 'git_dirty': False,
               'host': platform.node(), 'python': sys.version, 'script_sha256': base.sha(__file__),
               'source_run': str(args.run), 'source_report_sha256': base.sha(args.run / 'report.json'),
               'helper_sha256': {Path(p).name: base.sha(p) for p in
-                                (base.__file__, base.collector.__file__, base.shared.__file__, args.audit_module)},
+                                (base.__file__, base.collector.__file__, base.shared.__file__,
+                                 args.audit_module, session_reference.__file__)},
+              'session_control': session_control,
               'server_metadata': metadata, 'cases': cases, 'durations_steps': durations,
               'diagnostic_only': args.diagnostic_only,
               'repetitions': repetitions, 'deadline_steps': 220, 'rows': [], 'duplicate_controls': [], 'ineligible': [],
@@ -407,9 +413,13 @@ def main():
             for duration in durations:
                 first = None
                 for repeat in range(repetitions):
+                    if session_control is not None:
+                        session_reference.validate_session_reference(args.run, args.port)
                     folder = case_dir / 'drop_{:02d}_repeat_{}'.format(duration, repeat)
                     result = execute(args, collection, source, episode, reference, duration, repeat,
                                      folder, suite, client, audit, ref, spec, mujoco, np, imageio)
+                    if session_control is not None:
+                        session_reference.validate_session_reference(args.run, args.port)
                     row, trace = result
                     report['rows'].append(row)
                     if first is None:

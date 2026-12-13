@@ -4,7 +4,8 @@
 Runs the unchanged collector on the same four predeclared source cases. Keeps
 the historical run intact and records lineage plus the live server process.
 This does not diagnose why historical inference differs, relax tolerances,
-inject faults or certify full policy-trajectory repeatability.
+or certify full policy-trajectory repeatability. --screen-after optionally
+launches the existing fault screen immediately after successful collection.
 """
 
 import argparse
@@ -55,12 +56,36 @@ def server_identity(port):
             'boot_id': Path('/proc/sys/kernel/random/boot_id').read_text().strip()}
 
 
+def validate_session_reference(collection, port):
+    """Reject a stale server/reference before running any simulator condition."""
+    collection = Path(collection).resolve()
+    lineage_path = collection / 'reference_lineage.json'
+    if not lineage_path.is_file():
+        raise ValueError('Full fault screen requires an explicit session reference; collect one first')
+    context = json.loads(lineage_path.read_text())
+    expected = context.get('policy_server_before')
+    if (context.get('reference_refresh_version') != 1 or not context.get('completed')
+            or Path(context.get('collection', '')).resolve() != collection
+            or context.get('collection_report_sha256') != sha(collection / 'report.json')
+            or not isinstance(expected, dict)
+            or set(expected) != {'pid', 'start_ticks', 'boot_id'}
+            or context.get('policy_server_after') != expected):
+        raise ValueError('Session-reference lineage is incomplete or does not match this collection')
+    current = server_identity(port)
+    if current != expected:
+        raise RuntimeError('Policy server changed since reference collection; stop this comparison. '
+                           'Collect a new reference and keep that server running for the screen')
+    return {'process_identity': current, 'reference_lineage_sha256': sha(lineage_path)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--history-run', type=Path, required=True)
     parser.add_argument('--diagnostic-run', type=Path, required=True)
     parser.add_argument('--repo', type=Path, default=Path.home() / 'misc/openpi')
     parser.add_argument('--port', type=int, default=18765)
+    parser.add_argument('--screen-after', action='store_true',
+                        help='After four successful nominal cases, immediately launch the unchanged fault design')
     args = parser.parse_args()
     args.history_run = args.history_run.expanduser().resolve()
     args.diagnostic_run = args.diagnostic_run.expanduser().resolve()
@@ -88,12 +113,13 @@ def main():
                'live_repeat_maximum_errors': [r['maximum_difference_from_first_live_chunk']
                                             for r in evidence['live_repeated_requests']],
                'policy_server_before': identity, 'collection': str(collection),
+               'screen_after_requested': args.screen_after,
                'cases': [[4, 3], [4, 4], [7, 3], [7, 4]],
                'reason': 'Explicit new runtime reference after historical action mismatch; old data preserved',
                'limitations': ['backend/model cause of historical drift remains unresolved',
                                'same process identity is not a weights fingerprint',
                                'full trajectory policy repeats still require clean sham checks',
-                               'no fault or recovery response is executed by this wrapper']}
+                               'reference collection injects no faults; optional subsequent screen is recorded separately']}
     path = container / 'reference_context.json'
     path.write_text(json.dumps(context, indent=2) + '\n')
     print('Reference context: {}'.format(path), flush=True)
@@ -126,6 +152,14 @@ def main():
     print('FRESH REFERENCE COMPLETE: {}'.format(collection), flush=True)
     print('Nominal successes: {}/4. Review before any fault pilot; keep this server running.'.format(
         context['nominal_successes']), flush=True)
+    if args.screen_after:
+        if not context['all_nominal_sources_successful']:
+            raise RuntimeError('New nominal failures retained; no fault screen launched. Review all outcomes')
+        validate_session_reference(collection, args.port)
+        print('Launching predeclared screen against this session reference; clean controls remain mandatory.', flush=True)
+        subprocess.run([sys.executable, '-u', str(code / 'screen_gripper_dropout.py'),
+                        '--run', str(collection), '--repo', str(args.repo.expanduser()),
+                        '--port', str(args.port)], check=True)
 
 
 if __name__ == '__main__':
