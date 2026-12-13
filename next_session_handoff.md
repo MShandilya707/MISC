@@ -1,4 +1,37 @@
-# Resume here: clean policy diagnostic, then cluster access
+# Resume here: fresh session reference, then clean controls
+
+Updated 13 December 2026, Asia/Singapore. This section supersedes the overnight instructions below. Keep the current dedicated policy server running.
+
+## Measured diagnostic and next action
+
+The diagnostic `gripper_dropout_20261213T074104_656418Z` stopped at step zero of task 4/init 3, with zero physics actions applied and no injected fault. The input digest matches history and seed 2273918128 is acknowledged. Two repeated live requests match the first live chunk exactly, while the maximum action difference from history is 0.0009763676757812423. The cause remains unresolved; this one-input check does not establish trajectory-wide inference repeatability.
+
+`collect_session_reference.py` creates an explicit new reference on the same four cases and seed schedule using the unchanged collector. It records historical/diagnostic hashes, Git identity and server PID/start time/boot ID. It retains new nominal failures and preserves old data and tolerances. Push the prepared commits from Windows, then pull on aav-sim:
+
+```powershell
+git -C "C:\Users\mayan\OneDrive\Pictures\Documents\ChatGPT\Experimental AAV Stuff\misc" push
+```
+
+In the simulator terminal, leaving the existing policy server running:
+
+```bash
+git -C "$HOME/misc/code" pull --ff-only
+cd "$HOME/misc/openpi"
+mkdir -p "$HOME/misc/logs"
+set -o pipefail
+misc_reference_log="$HOME/misc/logs/session_reference_$(date -u +%Y%m%dT%H%M%SZ).log"
+examples/libero/.venv/bin/python -u \
+  "$HOME/misc/code/collect_session_reference.py" \
+  --history-run "$HOME/misc/runs/independent_trunks_20261212T161452_666901Z" \
+  --diagnostic-run "$HOME/misc/runs/gripper_dropout_20261213T074104_656418Z" \
+  2>&1 | tee "$misc_reference_log"
+```
+
+This runs four nominal episodes, no faults, into a new `session_reference_*/collection` folder with a lineage manifest. Review all four outcomes and replay checks before using the printed collection path as the dropout pilot's `--run`. Do not filter or replace newly failed cases; the existing fault screen requires successful nominal sources, so any new nominal failure requires review first.
+
+Fresh collection is not enough: the dropout harness must reproduce each source's full clean trajectory before that source's fault conditions and check repeated trajectories. Stop on a server process change or clean mismatch. Process identity does not fingerprint weights, and a new reference does not explain the historical drift. Do not overwrite history, relax tolerances or silently pool revised reference outcomes with the earlier collection. No fresh-reference simulator run has occurred yet.
+
+## Historical overnight handoff (superseded execution instructions)
 
 Prepared 13 December 2026, Asia/Singapore, during the overnight session. Mayank paused further execution until the next morning session and plans to pursue cluster access from the following day onward. Preserve that session ordering; no reminder or background job is scheduled.
 

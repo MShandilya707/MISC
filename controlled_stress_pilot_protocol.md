@@ -1,6 +1,6 @@
 # Controlled stress pilot: transient gripper-close command dropout
 
-Protocol prepared 13 December 2026, Asia/Singapore. Implementation is ready in `screen_gripper_dropout.py`; simulator execution is pending. This follows the predeclared decision to stop extending nominal seeds if the 16-episode screen supplies no failures.
+Protocol prepared 13 December 2026, Asia/Singapore. Attempted execution stopped at a clean-control mismatch before any fault. This follows the predeclared decision to stop extending nominal seeds if the 16-episode screen supplies no failures.
 
 ## Trigger for this study
 
@@ -50,7 +50,7 @@ All five operating responses remain the intended system scope. This first fault 
 
 ## Execution after pushing/pulling the committed implementation
 
-Reuse the matching seeded policy server from the nominal screen. The script checks server metadata and does not load another policy. In the simulator terminal:
+Execution is currently gated on the explicit session-reference collection in `next_session_handoff.md` and review of its outcomes. Keep that server running. The script checks server metadata and does not load another policy. After that review, replace the placeholder below with the newly printed collection path:
 
 ```bash
 git -C "$HOME/misc/code" pull --ff-only
@@ -60,7 +60,7 @@ misc_dropout_log="$HOME/misc/logs/gripper_dropout_$(date -u +%Y%m%dT%H%M%SZ).log
 
 examples/libero/.venv/bin/python -u \
   "$HOME/misc/code/screen_gripper_dropout.py" \
-  --run "$HOME/misc/runs/independent_trunks_20261212T161452_666901Z" \
+  --run "NEW_SESSION_REFERENCE_COLLECTION_PATH" \
   2>&1 | tee "$misc_dropout_log"
 ```
 
@@ -73,3 +73,11 @@ The first remote attempt (`gripper_dropout_20261212T173852_215195Z`) stopped in 
 Run the same command with `--diagnostic-only` before resuming the full pilot. This tests one clean source case, with no fault. On an action mismatch it saves/prints the step, component errors, action values, request digests and two repeated live calls using the same captured input and seed, without executing another physics action. `action_mismatch.json`, `action_mismatch.npz`, `mismatch_request.npz` and repeat chunks remain in that diagnostic run folder. These measurements distinguish historical-output drift from within-process inference instability; they do not by themselves identify the cause.
 
 Do not treat fixed-action physics replay as proof of cross-process policy-inference equivalence. Diagnose numerical/backend differences or sampling/state changes before deciding whether a new explicitly versioned reference is appropriate. Preserve the original source and failed run; do not overwrite reference actions to make a control pass.
+
+## Diagnostic finding and explicit reference revision
+
+The diagnostic `gripper_dropout_20261213T074104_656418Z` stopped at step zero, before applying any physics action. The input digest matches the historical query and the seed is acknowledged. Two repeated live calls match the first live chunk exactly, while the maximum historical action difference is 0.0009763676757812423. Both displayed arrays are float64; that does not establish internal inference precision. The backend/model cause remains unresolved, and this one-input check does not certify full-trajectory policy repeatability.
+
+Create a new reference using `collect_session_reference.py`, without changing the collector, task/initial-state IDs, seed schedule, policy or tolerances. Preserve history and diagnostic evidence, link their hashes into the new lineage manifest, and record the current listener process identity before/after collection. Keep all four new nominal outcomes, including any failure. Do not declare the new reference a reproduction of history, silently pool revised outcomes, or select replacement cases after observing results.
+
+Review this collection before any full pilot. The existing harness checks each source's complete clean sham before that source's fault conditions, plus repeated trajectories. If clean repeatability fails, stop and investigate. A new reference does not explain or repair the historical discrepancy.
