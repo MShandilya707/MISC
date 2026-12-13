@@ -60,7 +60,7 @@ misc_dropout_log="$HOME/misc/logs/gripper_dropout_$(date -u +%Y%m%dT%H%M%SZ).log
 
 examples/libero/.venv/bin/python -u \
   "$HOME/misc/code/screen_gripper_dropout.py" \
-  --run "NEW_SESSION_REFERENCE_COLLECTION_PATH" \
+  --run "$HOME/misc/runs/session_reference_20261213T082618_879689Z/collection" \
   2>&1 | tee "$misc_dropout_log"
 ```
 
@@ -81,3 +81,5 @@ The diagnostic `gripper_dropout_20261213T074104_656418Z` stopped at step zero, b
 Create a new reference using `collect_session_reference.py`, without changing the collector, task/initial-state IDs, seed schedule, policy or tolerances. Preserve history and diagnostic evidence, link their hashes into the new lineage manifest, and record the current listener process identity before/after collection. Keep all four new nominal outcomes, including any failure. Do not declare the new reference a reproduction of history, silently pool revised outcomes, or select replacement cases after observing results.
 
 Review this collection before any full pilot. The existing harness checks each source's complete clean sham before that source's fault conditions, plus repeated trajectories. If clean repeatability fails, stop and investigate. A new reference does not explain or repair the historical discrepancy.
+
+The new collection has now completed with four nominal successes and 8/8 reported replay matches; the wrapper printed completion after its server-identity gate. Its user-supplied console results meet the declared nominal-outcome gate for retrying the existing fault screen. New raw artifacts await local inspection. Use the exact new collection path above and keep the same server running. The subsequent full clean-sham/repeat checks remain necessary; no fault outcome has yet been established.

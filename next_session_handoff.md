@@ -1,4 +1,10 @@
-# Resume here: fresh session reference, then clean controls
+# Resume here: dropout screen against the completed session reference
+
+Latest console evidence, 13 December: `session_reference_20261213T082618_879689Z/collection` completed with four successes (134, 127, 119, 123 steps for 4/3, 4/4, 7/3, 7/4) and 8/8 recorded-action replay controls matched. The wrapper also printed completion after its server-identity checks. These are user-supplied execution results; the new raw artifacts have not been copied/independently inspected locally. This reference is separate from the historical nominal screen, with repeated case IDs rather than four new independent cases.
+
+Keep the same policy server running. Run the existing `screen_gripper_dropout.py` with `--run "$HOME/misc/runs/session_reference_20261213T082618_879689Z/collection"`, without `--diagnostic-only`. It checks two clean shams for each source before that source's 5/15-step conditions, then audits repeated trajectories and available recorded-action replays. This is the predeclared 24-continuation fault screen, not an intervention trial. Stop on a clean mismatch; preserve errors and do not relax tolerances. The historical-versus-current inference cause is still unresolved. No code change or new implementation test is required for this command.
+
+## Previous fresh-reference instructions (completed)
 
 Updated 13 December 2026, Asia/Singapore. This section supersedes the overnight instructions below. Keep the current dedicated policy server running.
 
@@ -29,7 +35,7 @@ examples/libero/.venv/bin/python -u \
 
 This runs four nominal episodes, no faults, into a new `session_reference_*/collection` folder with a lineage manifest. Review all four outcomes and replay checks before using the printed collection path as the dropout pilot's `--run`. Do not filter or replace newly failed cases; the existing fault screen requires successful nominal sources, so any new nominal failure requires review first.
 
-Fresh collection is not enough: the dropout harness must reproduce each source's full clean trajectory before that source's fault conditions and check repeated trajectories. Stop on a server process change or clean mismatch. Process identity does not fingerprint weights, and a new reference does not explain the historical drift. Do not overwrite history, relax tolerances or silently pool revised reference outcomes with the earlier collection. No fresh-reference simulator run has occurred yet.
+Fresh collection is not enough: the dropout harness must reproduce each source's full clean trajectory before that source's fault conditions and check repeated trajectories. If the server process changes, pause for a new control decision; the existing dropout harness compares server metadata but does not itself enforce the wrapper's process identity. Process identity does not fingerprint weights, and a new reference does not explain the historical drift. Do not overwrite history, relax tolerances or silently pool revised reference outcomes with the earlier collection.
 
 ## Historical overnight handoff (superseded execution instructions)
 
