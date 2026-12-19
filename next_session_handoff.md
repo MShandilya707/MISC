@@ -1,4 +1,14 @@
-# Resume here: dropout screen against the completed session reference
+# Resume here: LIBERO setup on the A100
+
+## End-of-night pause, 20 December
+
+Mayank is considering stopping for the night before the LIBERO installation step. Completed, user-reported stages: cluster SSH access; project code transfer/branch repair; working laptop proxy/SSH reverse-forward download route; isolated policy environment with JAX GPU matrix computation; corrected model download and pi05 synthetic inference with three same-input/key calls agreeing. The last model report/timings have not been copied for independent inspection.
+
+Next action is the `setup_cluster_libero.sh` transfer/execution from the immediately preceding chat instructions. The script is prepared and committed locally; neither its cluster upload nor simulator installation/rendering has been confirmed. Do not mark the simulator ready or launch research collection yet.
+
+Code, environments, weights and run reports are files under ~/misc, configured to point into the account's HDD_POOL/mayank/misc namespace. SSH disconnection does not remove files. Persistence across stopping/deleting/recreating the allocation still depends on the provider's backing storage; the resolved path and filesystem for ~/misc have not been supplied in the latest user output. Verify `readlink -f "$HOME/misc"` and `df -h "$HOME/misc"` before making claims about allocation-recreation durability.
+
+For an SSH-only pause, detach the allocation-specific tmux session with Ctrl+B then D. If no download/setup is running, the laptop proxy and reverse-forward tabs can be stopped with Ctrl+C. Restart those helpers before further package/model downloads. tmux preserves a session across SSH disconnection while its host/allocation remains active; it does not extend scheduler/provider allocation lifetime. No process or allocation has been stopped by the assistant. The next session should confirm the allocation is still available, reconnect, restore the download helpers if needed, then run the prepared simulator stage.
 
 ## Current host: A100 setup, 20 December
 
