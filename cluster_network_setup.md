@@ -20,6 +20,8 @@ These settings are scoped to the setup shell. Do not rewrite shared account star
 
 Transfer the committed installer file from the Windows workspace to `~/misc/setup_cluster_policy.sh` over the same working SSH route. On Linux run a Bash syntax check first, then execute it only on success. Keep the laptop proxy and reverse-forward terminals open. The installer logs under `~/misc/logs` and stops on command failure. Remote install success remains pending.
 
+The user subsequently reported both installer success messages on 20 December. Next, transfer `smoke_cluster_policy.py` to `~/misc/` and run it with `~/misc/openpi/.venv/bin/python -I -u`. It uses anonymous gcsfs with `session_kwargs={'trust_env': True}` for the public checkpoint and tokenizer, checks source checksums and preserves completed downloads. It records three same-input/key synthetic inference calls in a new run report. Actual GCS download/model results are pending; simulator setup follows this gate.
+
 Primary references:
 
 - https://pypi.org/project/proxy.py/2.4.10/
