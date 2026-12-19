@@ -1,5 +1,15 @@
 # Resume here: dropout screen against the completed session reference
 
+## Current host: A100 setup, 20 December
+
+This section supersedes execution instructions for aav-sim below. The new cluster allocation has an idle A100 80 GB and Ubuntu 24.04.1. Project files reside in the user's HDD_POOL/mayank/misc namespace with a ~/misc alias. Initial GitHub proxy/DNS failures were worked around by transferring a Git bundle and using a loopback-only HTTP download proxy on the Windows laptop through an SSH reverse forward. Keep both laptop helper terminals open during downloads; no gateway access identifiers/passwords belong in Git.
+
+The user reported successful JAX GPU computation and policy-environment completion, then confirmed `PI05 MODEL INFERENCE PASSED` with three same-input/key calls agreeing. These remain user-reported results; the final remote model report/timings have not been copied. The model-download helper now supports GCS CRC32C-only objects. OpenPI is pinned to 215abfb217dbac7d5f1273282331b9b1866c0479 for this new-host setup; historical checkout equivalence is not established.
+
+Next: transfer and run `setup_cluster_libero.sh` from the local workspace to ~/misc on the cluster. The user command first runs Linux `bash -n`; the installer creates its own Python 3.8.20 environment and tests two-camera EGL rendering. Embedded Python syntax is checked locally; no live rendering pass has yet been reported. A rendering pass must precede policy-client integration/replay checks and experimental collection. Re-establish valid new-host provenance/path mapping before using old audit-dependent collection commands. Preserve all original source reports and tolerances.
+
+## Historical aav-sim handoff (host-specific commands below)
+
 ## Latest blocker and corrected execution
 
 The retry `gripper_dropout_20261213T121634_274214Z` stopped at step zero with maximum action error 0.000457672363 and exact repeated live chunks. Mayank confirmed the policy server **was restarted** after the 08:26 UTC reference collection. This retry therefore does not test the intended same-process comparison. The restart is a protocol break; the numerical mechanism behind cross-process drift is still unknown. No fault result has been established.

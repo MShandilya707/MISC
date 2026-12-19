@@ -24,6 +24,8 @@ The user subsequently reported both installer success messages on 20 December. N
 
 The first attempt reached the checkpoint inventory but exposed the helper's incorrect MD5-only assumption. Use the updated download-check version 2, which supports CRC32C-only GCS objects using the already locked google-crc32c library. All available MD5/CRC32C checks and size must match; file publication and metadata-stability gates remain in place. No environment reinstall or cache removal is required.
 
+The user subsequently confirmed model inference passed and the three same-input/key outputs agreed. Transfer `setup_cluster_libero.sh` to `~/misc/`, run `bash -n` on Linux, then execute it in the cluster tmux session with both laptop network helpers open. It installs the separate simulator environment and attempts EGL rendering of both cameras. Actual rendering and policy-client integration are still pending. Explicit OSMesa testing is available if the container lacks usable EGL, but requires its system libraries and a separately recorded result.
+
 Primary references:
 
 - https://pypi.org/project/proxy.py/2.4.10/
