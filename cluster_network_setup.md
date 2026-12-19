@@ -22,6 +22,8 @@ Transfer the committed installer file from the Windows workspace to `~/misc/setu
 
 The user subsequently reported both installer success messages on 20 December. Next, transfer `smoke_cluster_policy.py` to `~/misc/` and run it with `~/misc/openpi/.venv/bin/python -I -u`. It uses anonymous gcsfs with `session_kwargs={'trust_env': True}` for the public checkpoint and tokenizer, checks source checksums and preserves completed downloads. It records three same-input/key synthetic inference calls in a new run report. Actual GCS download/model results are pending; simulator setup follows this gate.
 
+The first attempt reached the checkpoint inventory but exposed the helper's incorrect MD5-only assumption. Use the updated download-check version 2, which supports CRC32C-only GCS objects using the already locked google-crc32c library. All available MD5/CRC32C checks and size must match; file publication and metadata-stability gates remain in place. No environment reinstall or cache removal is required.
+
 Primary references:
 
 - https://pypi.org/project/proxy.py/2.4.10/

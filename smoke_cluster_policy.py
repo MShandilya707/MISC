@@ -39,12 +39,15 @@ def inventory(fs):
             if (relative.is_absolute() or '..' in relative.parts or '\\' in name
                     or not (name.startswith(root + '/') if directory else name == root)):
                 raise ValueError('Unexpected public-asset path: ' + name)
-            if not info.get('md5Hash'):
+            checksums = {key: info[key] for key in ('md5Hash', 'crc32c') if info.get(key)}
+            if not checksums:
                 raise ValueError('Missing source checksum; inspect metadata before downloading: ' + name)
-            expected_md5 = base64.b64decode(info['md5Hash'], validate=True)
-            if len(expected_md5) != 16 or int(info['size']) < 0:
-                raise ValueError('Invalid source checksum/size: ' + name)
-            objects[name] = {'size': int(info['size']), 'md5Hash': info['md5Hash'],
+            for key, value in checksums.items():
+                if len(base64.b64decode(value, validate=True)) != {'md5Hash': 16, 'crc32c': 4}[key]:
+                    raise ValueError('Invalid source checksum: ' + name)
+            if int(info['size']) < 0:
+                raise ValueError('Invalid source size: ' + name)
+            objects[name] = {'size': int(info['size']), **checksums,
                              'generation': str(info.get('generation', ''))}
         if not any(name.startswith(root + '/') if directory else name == root for name in objects):
             raise ValueError('Public asset is empty: ' + root)
@@ -54,13 +57,22 @@ def inventory(fs):
 def verified_file(path, info):
     if not path.is_file() or path.stat().st_size != info['size']:
         return None
-    checksum = hashlib.md5(usedforsecurity=False)
+    checksums = {}
+    if info.get('md5Hash'):
+        checksums['md5Hash'] = hashlib.md5(usedforsecurity=False)
+    if info.get('crc32c'):
+        import google_crc32c
+        checksums['crc32c'] = google_crc32c.Checksum()
+    if not checksums:
+        raise ValueError('A published source checksum is required')
     fingerprint = hashlib.sha256()
     with path.open('rb') as handle:
         for block in iter(lambda: handle.read(8 * 1024 * 1024), b''):
-            checksum.update(block)
+            for checksum in checksums.values():
+                checksum.update(block)
             fingerprint.update(block)
-    if base64.b64encode(checksum.digest()).decode('ascii') != info['md5Hash']:
+    if any(base64.b64encode(checksum.digest()).decode('ascii') != info[key]
+           for key, checksum in checksums.items()):
         return None
     return {'sha256': fingerprint.hexdigest(), **info}
 
@@ -102,7 +114,8 @@ def main():
     stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S_%fZ')
     output = root / 'runs' / ('cluster_policy_smoke_' + stamp)
     output.mkdir(parents=True, exist_ok=False)
-    report = {'completed': False, 'host': platform.node(), 'python': sys.version,
+    report = {'completed': False, 'download_check_version': 2,
+              'host': platform.node(), 'python': sys.version,
               'openpi_commit': actual, 'cache': str(cache), 'synthetic_input_only': True,
               'script_sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
               'not_tested': ['simulation rendering', 'task success', 'cross-host reproducibility',
@@ -112,6 +125,7 @@ def main():
     print('Output:', output, flush=True)
     try:
         import gcsfs
+        import google_crc32c
         from filelock import FileLock
         from fsspec.callbacks import TqdmCallback
         import jax
@@ -121,6 +135,8 @@ def main():
 
         if jax.default_backend() != 'gpu' or jax.__version__ != '0.5.3':
             raise RuntimeError('Expected JAX 0.5.3 using GPU')
+        if google_crc32c.value(b'123456789') != 0xE3069283:
+            raise RuntimeError('CRC32C library failed its standard-vector check')
         report['jax'] = jax.__version__
         report['devices'] = [str(device) for device in jax.devices()]
         # aiohttp does not assume that it should read the shell proxy variables.
@@ -128,8 +144,14 @@ def main():
                                 skip_instance_cache=True)
         with FileLock(str(cache / '.misc-pi05-download.lock'), timeout=1):
             objects = inventory(fs)
+            report['source_checksum_counts'] = {
+                'with_md5': sum('md5Hash' in info for info in objects.values()),
+                'with_crc32c': sum('crc32c' in info for info in objects.values()),
+                'crc32c_only': sum('crc32c' in info and 'md5Hash' not in info for info in objects.values()),
+            }
             print('Public assets: {} files, {:.2f} GiB'.format(
                 len(objects), sum(info['size'] for info in objects.values()) / 2**30), flush=True)
+            print('Published source checksums:', report['source_checksum_counts'], flush=True)
             report['assets'] = {}
             for index, (name, info) in enumerate(objects.items(), 1):
                 print('[{}/{}] {}'.format(index, len(objects), name), flush=True)
