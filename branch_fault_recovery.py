@@ -3,7 +3,7 @@
 
 For each case: run the frozen policy with a transient gripper-open fault, save
 the state at the first replanning boundary after the fault ends, then run
-continue / hold / retreat from that same state with aligned policy seeds.
+continue / hold / retreat / home from that same state with aligned policy seeds.
 Continue is run twice; a mismatch stops the run, because rescue and harm cannot
 be read from branches whose new policy queries do not repeat.
 
@@ -23,12 +23,14 @@ import random
 import sys
 
 import checkpoint_portability_audit as portability
+import compare_checkpoint_hold as controller_hold
 import recovery_pilot as shared
 
 
-ARMS = ("continue", "hold", "retreat")
+ARMS = ("continue", "hold", "retreat", "home")
 CHUNK = 5            # actions executed per policy query
-MACRO_STEPS = 10     # a multiple of CHUNK keeps query times aligned across arms
+# Multiples of CHUNK keep query times aligned across arms.
+MACRO_STEPS = {"hold": 10, "retreat": 10, "home": 40}
 DEADLINE = 220
 ACTION_ATOL = 1e-7
 
@@ -95,8 +97,19 @@ def macro_action(arm, last_gripper, retreat_z, np):
     return action
 
 
+def home_action(observation, home, convention, Rotation, np):
+    """One open-gripper step toward the episode's starting pose (proprioception only)."""
+    position = (np.asarray(home[0]) - observation["robot0_eef_pos"]) / 0.05
+    target = Rotation.from_quat(home[1])
+    current = Rotation.from_quat(observation["robot0_eef_quat"])
+    relative = target * current.inv() if convention == "left" else current.inv() * target
+    return np.concatenate((controller_hold.limit_norm(position, 1.0, np),
+                           controller_hold.limit_norm(relative.as_rotvec() / 0.5, 1.0, np), [-1.0]))
+
+
 def run_segment(env, observation, start, query, np, fault=None, arm="continue",
-                last_gripper=-1.0, retreat_z=0.2, stop_at_decision=False):
+                last_gripper=-1.0, retreat_z=0.2, stop_at_decision=False,
+                homing=None, deadline=DEADLINE):
     """Step from `start` until success, the deadline, or the decision boundary.
 
     `query(step, observation)` returns an action chunk and its input digest.
@@ -108,13 +121,14 @@ def run_segment(env, observation, start, query, np, fault=None, arm="continue",
     success = bool(env.check_success())
     stop = "success" if success else "deadline"
     step, requested_gripper = start, last_gripper
-    while step < DEADLINE and not success:
+    while step < deadline and not success:
         if stop_at_decision and not queue and step % CHUNK == 0 and fault.finished(step):
             stop = "decision_point"
             break
         frames.append(np.ascontiguousarray(observation["agentview_image"][::-1, ::-1]))
-        if arm != "continue" and step - start < MACRO_STEPS:
-            action = macro_action(arm, last_gripper, retreat_z, np)
+        if step - start < MACRO_STEPS.get(arm, 0):
+            action = (homing(observation) if arm == "home"
+                      else macro_action(arm, last_gripper, retreat_z, np))
         else:
             if not queue:
                 chunk, digest = query(step, observation)
@@ -169,17 +183,15 @@ def repeat_check(first, second, np, atol):
             "first_state_mismatch_index": first_difference(ls, rs, atol, np)}
 
 
-def summarize(cases):
+def summarize(cases, key="success"):
     done = [c for c in cases if "branches" in c]
     result = {"eligible_cases": len(done),
-              "continue_successes": sum(c["branches"]["continue"]["success"] for c in done)}
+              "continue_successes": sum(c["branches"]["continue"][key] for c in done)}
     for arm in ARMS[1:]:
         result[arm] = {
-            "successes": sum(c["branches"][arm]["success"] for c in done),
-            "rescued": sum(not c["branches"]["continue"]["success"] and c["branches"][arm]["success"]
-                           for c in done),
-            "harmed": sum(c["branches"]["continue"]["success"] and not c["branches"][arm]["success"]
-                          for c in done)}
+            "successes": sum(c["branches"][arm][key] for c in done),
+            "rescued": sum(not c["branches"]["continue"][key] and c["branches"][arm][key] for c in done),
+            "harmed": sum(c["branches"]["continue"][key] and not c["branches"][arm][key] for c in done)}
     return result
 
 
@@ -193,6 +205,8 @@ def main():
                         help="Steps from the first close command to the drop (20 steps = 1 s)")
     parser.add_argument("--duration", type=int, default=10, help="Steps the gripper is forced open")
     parser.add_argument("--retreat-z", type=float, default=0.2, help="Normalized +z command, not metres")
+    parser.add_argument("--deadline", type=int, default=DEADLINE,
+                        help="Step budget shared by every arm; success within 220 is also reported")
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--atol", type=float, default=1e-8)
     parser.add_argument("--port", type=int, default=18765)
@@ -209,6 +223,7 @@ def main():
     import mujoco
     import numpy as np
     from libero.libero import benchmark
+    from scipy.spatial.transform import Rotation
     from openpi_client.websocket_client_policy import WebsocketClientPolicy
 
     code = Path(__file__).resolve().parent
@@ -222,7 +237,7 @@ def main():
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
     output = (args.output or Path.home() / "misc/runs" / ("fault_branch_" + stamp)).expanduser().resolve()
     output.mkdir(parents=True, exist_ok=False)
-    report = {"branch_version": 1, "completed": False,
+    report = {"branch_version": 2, "completed": False,
               "settings": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
               "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
               "evaluator_sha256": evaluator_hash, "server_metadata": metadata,
@@ -273,9 +288,18 @@ def main():
                 env.set_init_state(suite.get_task_init_states(task_id)[init_id])
                 for _ in range(10):
                     observation, _, _, _ = env.step(ref.LIBERO_DUMMY_ACTION)
+                home = (np.array(observation["robot0_eef_pos"], copy=True),
+                        np.array(observation["robot0_eef_quat"], copy=True))
+                controller = env.robots[0].controller
+                if not controller.use_delta or not np.array_equal(controller.output_max,
+                                                                  [.05, .05, .05, .5, .5, .5]):
+                    raise RuntimeError("Unexpected controller scaling")
+                helper = controller.set_goal.__func__.__globals__["set_goal_orientation"]
+                convention = controller_hold.orientation_convention(helper, Rotation, np)
 
                 fault = Dropout(args.delay, args.duration)
-                trunk = run_segment(env, observation, 0, query, np, fault=fault, stop_at_decision=True)
+                trunk = run_segment(env, observation, 0, query, np, fault=fault, stop_at_decision=True,
+                                    deadline=args.deadline)
                 row, observation = trunk[0], trunk[4]
                 video("trunk", trunk[3])
                 case["trunk"] = dict(row, close_step=fault.close_step)
@@ -296,8 +320,12 @@ def main():
                     restored = shared.restored_observation(env, snapshot, audit, spec, mujoco, np)
                     if shared.observation_digest(restored, np) != digest:
                         raise RuntimeError("Restored observation differs from the decision point")
-                    return run_segment(env, restored, step, query, np, arm=arm,
-                                       last_gripper=gripper, retreat_z=args.retreat_z)
+                    result = run_segment(
+                        env, restored, step, query, np, arm=arm, last_gripper=gripper,
+                        retreat_z=args.retreat_z, deadline=args.deadline,
+                        homing=lambda obs: home_action(obs, home, convention, Rotation, np))
+                    result[0]["success_by_220"] = result[0]["success"] and result[0]["end_step"] <= DEADLINE
+                    return result
 
                 branches = {}
                 # Rotate the order so no arm always runs first.
@@ -318,8 +346,9 @@ def main():
                     raise RuntimeError("Continue did not repeat: {}".format(case["repeat_check"]))
                 case["branches"] = branches
                 case["image_sets_reused"] = cache.reused
-                print("task={} init={} decision={} continue={} hold={} retreat={} repeat=OK".format(
-                    task_id, init_id, step, *[branches[a]["success"] for a in ARMS]), flush=True)
+                print("task={} init={} decision={} {} repeat=OK".format(
+                    task_id, init_id, step,
+                    " ".join("{}={}".format(a, branches[a]["success"]) for a in ARMS)), flush=True)
                 save()
             except Exception as error:
                 case["error"] = "{}: {}".format(type(error).__name__, error)
@@ -329,6 +358,7 @@ def main():
                 env.close()
 
     report["summary"] = summarize(report["cases"])
+    report["summary_by_220"] = summarize(report["cases"], "success_by_220")
     report["completed"] = True
     save()
     print(json.dumps(report["summary"], indent=2), flush=True)

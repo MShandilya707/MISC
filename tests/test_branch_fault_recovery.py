@@ -70,6 +70,21 @@ class BranchTests(unittest.TestCase):
         self.assertEqual(env.applied[0][2], 0.2)
         self.assertEqual(env.applied[0][-1], -1.0)
 
+    def test_home_runs_forty_steps_before_asking_the_policy(self):
+        env = FakeEnv()
+        row = branch.run_segment(env, observation(), 15, closing_at(0), np, arm="home",
+                                 homing=lambda obs: np.full(7, 0.5), deadline=70)[0]
+        self.assertEqual(row["input_sha256"][0], "digest-55")
+        self.assertEqual(row["end_step"], 70)
+        self.assertTrue(all(a[0] == 0.5 for a in env.applied[:40]))
+
+    def test_home_action_points_toward_the_start_and_opens(self):
+        from scipy.spatial.transform import Rotation
+        start = Rotation.from_euler("xyz", [0.1, 0.2, 0.3]).as_quat()
+        now = {"robot0_eef_pos": np.array([0.3, 0.0, 1.0]), "robot0_eef_quat": start}
+        action = branch.home_action(now, (np.array([0.0, 0.0, 1.0]), start), "left", Rotation, np)
+        np.testing.assert_allclose(action, [-1, 0, 0, 0, 0, 0, -1], atol=1e-12)
+
     def test_hold_keeps_gripper_command(self):
         action = branch.macro_action("hold", 1.0, 0.2, np)
         self.assertEqual(action.tolist(), [0, 0, 0, 0, 0, 0, 1.0])
@@ -101,7 +116,7 @@ class BranchTests(unittest.TestCase):
     def test_summary_counts_rescue_and_harm(self):
         def case(c, h, r):
             return {"branches": {"continue": {"success": c}, "hold": {"success": h},
-                                 "retreat": {"success": r}}}
+                                 "retreat": {"success": r}, "home": {"success": r}}}
         summary = branch.summarize([case(False, False, True), case(True, True, False), {"ineligible": "x"}])
         self.assertEqual(summary["eligible_cases"], 2)
         self.assertEqual(summary["retreat"], {"successes": 1, "rescued": 1, "harmed": 1})
