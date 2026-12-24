@@ -73,6 +73,36 @@ All 46 case runs passed the repeat check.
 - The fault only causes 3 failures in 20 episodes. The predictor needs many more: try a harsher fault
   and a second fault type.
 
+## Later, longer drop (2026-12-23, delay 35, duration 30, deadline 330)
+
+`logs/sweep_drop35.txt` on the server; counted from a screenshot. 20 cases, 18 eligible
+(1/1 and 3/1 succeeded before the decision point). All eligible cases passed the repeat check.
+
+| Successes out of 18 | Continue | Hold | Retreat | Home |
+|---|---|---|---|---|
+| Later drop | 16 | 14 | 15 | 16 |
+
+- **Not a stronger fault:** only 2 failures (2/1, 6/2), against 3 of 20 with the earlier drop.
+- `home` rescued 2/1 and broke 4/2. `hold` broke 4/1 and 4/2. `retreat` broke 9/1. Nothing fixed 6/2.
+- The gripper drop alone will not give enough failures. Next: the missed-grasp fault (`--fault nudge`).
+
+## Missed-grasp sweep (2026-12-23, `--fault nudge`, 6 cm, deadline 330)
+
+`logs/sweep_nudge.txt` on the server; counted from a screenshot. 20 cases, all passed the repeat check.
+The clean sweep above is the matched control (same decision timing).
+
+| Successes out of 20 | Continue | Hold | Retreat | Home | Best per case |
+|---|---|---|---|---|---|
+| Missed grasp | 16 | 13 | 14 | 17 | 19 |
+| Clean (from yesterday) | 19 | 20 | 16 | 17 | 20 |
+| Both (40) | 35 | 33 | 30 | 34 | 39 |
+
+- **`home` rescued 3 of the 4 failures** (3/1, 5/1, 5/2) and broke 2 successes (3/2, 7/2).
+- Always going home is worse than always continuing once clean runs are included (34 vs 35),
+  while a perfect chooser would reach 39. Choosing when to intervene matters.
+- `home` was designed on task 4 with the gripper drop, so tasks 3 and 5 here were not used to design it.
+- Still a small screen: two starts per task, one nudge direction per case. Video of the nudge not yet checked.
+
 ## Important finding: rendering noise
 
 - **Symptom:** two "continue" runs from the same saved state differed in 5 of 7 script runs.
@@ -113,6 +143,113 @@ Before using the simulator: `source ~/misc/egl.env`
 
 ## Code
 
-- Branch `feat/fault-recovery-branching`, **not committed**.
+- Branch `feat/fault-recovery-branching`, committed locally, not pushed.
 - `branch_fault_recovery.py`: fault plus continue, hold and retreat from one state.
 - `probe_render_repeat.py`: counts rendering differences.
+
+## Collection: 500 paired cases (24 December 2026)
+
+10 LIBERO-Spatial tasks x starting positions 3-27 x (6 cm missed-grasp nudge, no fault). Deadline 330. 500 completed, 0 ineligible, 0 invalid. Data: `runs/runs/collect_{nudge,clean}/` (not in git).
+
+| Successes | Continue | Hold | Retreat | Home | Best per case |
+|---|---|---|---|---|---|
+| Nudge (250) | 176 | 189 | 177 | 180 | 203 |
+| No fault (250) | 248 | 246 | 214 | 219 | 249 |
+| Both (500) | 424 | 435 | 391 | 399 | 452 |
+
+| Over 500, against continue | Hold | Retreat | Home |
+|---|---|---|---|
+| Rescues | 18 | 17 | 19 |
+| Harms | 7 | 50 | 44 |
+
+- Harm is real and large for retreat and home; choosing when to act matters.
+- **Caution:** hold (wait 0.5 s) is the best fixed choice and rescues about as often as home. It was meant as the "does almost nothing" comparison, so part of each recovery's rescues may be what any disturbance would give.
+- Room above always-hold is modest: 452 vs 435 over both, 203 vs 189 on nudge.
+- 47 of 74 nudge failures are not rescued by any recovery. A recovery that goes to the object's new position and regrasps is a candidate (not built or tested).
+- The 50% fault share is our choice, not a natural rate.
+- Home harms concentrate in task 4 without a fault (14 of 29).
+
+## First failure predictor (24 December 2026)
+
+`failure_predictor.py`, results in `runs/predictor_v1.json`. Predicts "continue will fail" at the decision point. Logistic regression, 5 folds, starting positions never shared between training and test. No images, no simulator state.
+
+| Inputs | AUROC, all 500 | AUROC, nudge only | Best result with hold / home |
+|---|---|---|---|
+| Task only | 0.71 | 0.74 | 435 / 424 |
+| Gripper width rule | 0.45 | 0.39 | 434 / 424 |
+| Width + task | 0.75 | 0.77 | 434 / 426 |
+| Arm, gripper and action readings | 0.80 | 0.74 | 436 / 427 |
+
+- Never intervene: 424. Always hold: 435.
+- Robot readings do not yet beat always holding.
+- Within the nudge cases they are no better than knowing the task. The overall gain (0.80 vs 0.75) is mostly from telling nudge from no-fault runs, and its 95% range includes zero (-0.00 to +0.10).
+- Next: add what the cameras see. A later decision point may also help (not tested).
+
+## Images and timing (24 December 2026)
+
+pi05 image features (both cameras, decision point and 20 steps before), `runs/predictor_v2_images.json`:
+
+| Inputs | AUROC, all | AUROC, nudge only | Best with hold / home |
+|---|---|---|---|
+| Images + task | 0.83 | 0.75 | 434 / 420 |
+| Images + readings | 0.83 | 0.76 | 435 / 422 |
+
+- Images beat width + task overall (95% gain +0.05 to +0.12) but not within nudge (task only 0.74), and do not improve any intervention.
+
+Predicting later in the same continue run (`later_moment_check.py`, joint and gripper positions plus actions, only runs still going):
+
+| Steps after decision point | Still running | Readings, nudge only | Task only, nudge only |
+|---|---|---|---|
+| 0 | 500 | 0.73 | 0.74 |
+| 20 | 457 | 0.80 | 0.75 |
+| 40 | 325 | 0.85 | 0.74 |
+| 60 | 228 | 0.89 | 0.75 |
+
+- The decision point was probably too early. Not yet known whether the recoveries still work when started later.
+- Next: 20-case pilot with the decision 40 steps later (`--nudge-wait 60`).
+
+### Pilot with the later decision point (nudge, `--nudge-wait 60`, inits 1-2)
+
+18 eligible (2 finished before the decision point), all repeat OK: continue 14, hold 14, retreat 11, home 14, best 17. Rescues: hold 2, retreat 0, home 2 (of 4 continue failures). Harms: hold 2, retreat 3, home 2. Recoveries can still rescue this late; small sample. Next: 500-case collection at this point (`runs/collect_nudge60`, `runs/collect_clean60`).
+
+## Collection at the later decision point (24 December 2026)
+
+`collect_nudge60` / `collect_clean60`, starting positions 3-27. All repeat OK. Ineligible (finished before the decision point): nudge 33, no fault 140, so the no-fault half is mostly slower tasks and totals are not comparable with the first 500.
+
+| Successes | Continue | Hold | Retreat | Home | Best per case |
+|---|---|---|---|---|---|
+| Nudge (217) | 145 | 143 | 136 | 130 | 166 |
+| No fault (110) | 109 | 109 | 89 | 87 | 110 |
+
+Nudge rescues/harms: hold 5/7, retreat 9/18, home 15/30. Unlike the early decision point, holding no longer rescues much, so home's rescues are more than what any disturbance gives.
+
+Failure prediction (`runs/predictor_v3_wait60.json`), AUROC all / nudge only: task only 0.73 / 0.74; width + task 0.81 / 0.79; readings 0.88 / 0.85; images + task 0.91 / 0.88; images + readings 0.91 / 0.87. Images + task over width + task: +0.05 to +0.16 (95%), nudge +0.02 to +0.15.
+
+- **Predicting failure now works. Using it does not yet:** best threshold policy is 258 of 327 (width + task, retreat) against 254 for never intervening and 276 for the best choice per case.
+- Likely reason (not tested): "will fail" is not the same as "this recovery will help". Next: predict success for each action and choose among them.
+
+## Per-action predictor (24 December 2026)
+
+`action_selector.py`: predicts success for each of the 4 actions, intervenes only above a margin chosen on training positions. Later decision point, 327 cases, held-out starting positions, `runs/selector_wait60.json`.
+
+- Never intervene 254. Best per case 276.
+- Best result 256 (robot readings or width + task, per action): 2 more cases, 95% range 0 to +5. Images + task: 253.
+- No clear gain over never intervening or over the failure-threshold baseline, at any harm limit.
+- Why is not established. Likely candidates: few rescues to learn from (hold 5, retreat 9, home 16), and recoveries that help too rarely.
+
+Early decision point (500 cases, `runs/selector_wait20.json`): never 424, always hold 435, best per case 452. Best rule: failure threshold on robot readings, 437 (95% gain over never +4 to +21; rescues 17, harms 4), only 2 more than always holding. Per-action best 431. One of many rules compared, so treat the range with caution.
+
+## Step-by-step monitor, version 1 (24 December 2026)
+
+`realtime_monitor.py`, `runs/monitor_v1.json`. Offline replay of the 500 early-collection continue runs (76 fail), checked every 5 steps from step 30. Inputs: task, time, joint/gripper positions, past actions. Alarm after 3 checks above threshold; threshold set on training starting positions; tested on held-out ones. Deadline 330.
+
+| Allowed interruptions | Monitor: caught / interrupted / median alarm step | Plain timeout |
+|---|---|---|
+| 5% | 75 of 76 / 21 of 424 / 130 | 76 / 23 / 195 |
+| 10% | 76 / 42 / 108 | 76 / 41 / 170 |
+| 20% | 76 / 85 / 78 | 76 / 79 / 145 |
+
+- At 5%: 49 failures caught by step 150, against 0 for the timeout and 15 for a per-task timeout.
+- 74 of 76 failures are nudge runs. Among nudge runs alone it interrupts 19 of 176 successful ones (11%), so it partly detects the nudge itself.
+- Tasks seen in training; one fault type; not yet run live. Logistic prediction takes about 0.013 ms (features not timed).
+- Not tested: whether any recovery works when started at these alarm times.

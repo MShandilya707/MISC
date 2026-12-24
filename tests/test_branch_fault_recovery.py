@@ -85,6 +85,71 @@ class BranchTests(unittest.TestCase):
         action = branch.home_action(now, (np.array([0.0, 0.0, 1.0]), start), "left", Rotation, np)
         np.testing.assert_allclose(action, [-1, 0, 0, 0, 0, 0, -1], atol=1e-12)
 
+    def test_nudge_moves_once_at_first_close_and_keeps_actions(self):
+        env, moved = FakeEnv(), []
+        fault = branch.MissedGrasp(lambda: moved.append(len(env.applied)), wait=12)
+        row = branch.run_segment(env, observation(), 0, closing_at(8), np,
+                                 fault=fault, stop_at_decision=True)[0]
+        self.assertEqual(moved, [8])
+        # close at 8, wait 12, decision at 20
+        self.assertEqual((row["stop_reason"], row["end_step"]), ("decision_point", 20))
+        self.assertTrue(all(a[-1] == 1.0 for a in env.applied[8:]))
+
+    def test_nudge_direction_is_fixed_per_case_with_the_requested_length(self):
+        first = branch.nudge_offset(4, 1, 0.06, np)
+        np.testing.assert_array_equal(first, branch.nudge_offset(4, 1, 0.06, np))
+        self.assertAlmostEqual(float(np.linalg.norm(first)), 0.06)
+        self.assertFalse(np.allclose(first, branch.nudge_offset(4, 2, 0.06, np)))
+
+    def test_history_records_what_was_sensed_and_requested_before_the_fault(self):
+        class Sensing(FakeEnv):
+            def step(self, action):
+                super().step(action)
+                return proprio(self.state[0]), 0, False, {}
+
+        def proprio(step):
+            return dict(observation(), robot0_eef_pos=np.full(3, step), robot0_eef_quat=np.zeros(4),
+                        robot0_gripper_qpos=np.zeros(2))
+        history = []
+        fault = branch.Dropout(delay=1, duration=2)
+        row, actions = branch.run_segment(Sensing(), proprio(0), 0, closing_at(0), np, fault=fault,
+                                          stop_at_decision=True, history=history)[:2]
+        self.assertEqual(len(history), row["end_step"])
+        self.assertEqual([r["robot0_eef_pos"][0] for r in history], list(range(row["end_step"])))
+        self.assertEqual((history[1]["requested_action"][-1], actions[1][-1]), (1.0, -1.0))
+
+    def test_resume_keeps_finished_cases_of_the_same_experiment_only(self):
+        settings = {"fault": "nudge", "inits": [3], "output": "a"}
+        old = {"script_sha256": "s", "settings": settings,
+               "cases": [{"branches": {}}, {"ineligible": "x"}, {"invalid": "y"}, {"error": "boom"}]}
+        kept = branch.resume_cases(old, dict(settings, inits=[3, 4]), "s")
+        self.assertEqual(kept, old["cases"][:3])
+        with self.assertRaises(RuntimeError):
+            branch.resume_cases(old, dict(settings, fault="drop"), "s")
+        with self.assertRaises(RuntimeError):
+            branch.resume_cases(old, settings, "changed")
+
+    def test_interrupted_case_files_are_kept(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            case = Path(folder) / "case"
+            for _ in range(2):
+                case.mkdir()
+                branch.set_aside(case)
+            self.assertEqual(sorted(p.name for p in Path(folder).iterdir()),
+                             ["case.partial1", "case.partial2"])
+
+    def test_replan_opens_without_moving_and_only_new_arms_change_seed(self):
+        env = FakeEnv()
+        row = branch.run_segment(env, observation(), 15, closing_at(0), np, arm="replan",
+                                 last_gripper=1.0, deadline=40)[0]
+        self.assertEqual(row["input_sha256"][0], "digest-25")
+        self.assertTrue(all(np.array_equal(a, [0, 0, 0, 0, 0, 0, -1]) for a in env.applied[:10]))
+        same = branch.policy_seed(1, 2, 15, branch.policy_salt("continue"))
+        self.assertEqual(same, branch.policy_seed(1, 2, 15))
+        self.assertEqual(same, branch.policy_seed(1, 2, 15, branch.policy_salt("home")))
+        self.assertNotEqual(same, branch.policy_seed(1, 2, 15, branch.policy_salt("reseed")))
+
     def test_hold_keeps_gripper_command(self):
         action = branch.macro_action("hold", 1.0, 0.2, np)
         self.assertEqual(action.tolist(), [0, 0, 0, 0, 0, 0, 1.0])
@@ -116,7 +181,8 @@ class BranchTests(unittest.TestCase):
     def test_summary_counts_rescue_and_harm(self):
         def case(c, h, r):
             return {"branches": {"continue": {"success": c}, "hold": {"success": h},
-                                 "retreat": {"success": r}, "home": {"success": r}}}
+                                 "retreat": {"success": r}, "home": {"success": r},
+                                 "reseed": {"success": c}, "replan": {"success": r}}}
         summary = branch.summarize([case(False, False, True), case(True, True, False), {"ineligible": "x"}])
         self.assertEqual(summary["eligible_cases"], 2)
         self.assertEqual(summary["retreat"], {"successes": 1, "rescued": 1, "harmed": 1})

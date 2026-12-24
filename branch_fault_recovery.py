@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Opportunity screen: inject a gripper drop, then branch from one saved state.
+"""Opportunity screen: inject a fault, then branch from one saved state.
 
-For each case: run the frozen policy with a transient gripper-open fault, save
-the state at the first replanning boundary after the fault ends, then run
+For each case: run the frozen policy with one fault (--fault drop forces the
+gripper open; --fault nudge shifts the target object as the gripper starts to
+close), save the state at the first replanning boundary after the fault, then run
 continue / hold / retreat / home from that same state with aligned policy seeds.
-Continue is run twice; a mismatch stops the run, because rescue and harm cannot
-be read from branches whose new policy queries do not repeat.
+Continue is run twice; a case that does not repeat is marked invalid and left
+out of the summary, because rescue and harm cannot be read from it.
+
+For data collection, pass --output DIR --resume: the same command continues where
+it stopped. Each case saves the trunk's proprioception, actions and the images and
+action chunks at every policy query.
 
 The decision time uses the known fault schedule (privileged), so this measures
 whether responses differ in value. It is not a monitor. Requires
@@ -27,12 +32,17 @@ import compare_checkpoint_hold as controller_hold
 import recovery_pilot as shared
 
 
-ARMS = ("continue", "hold", "retreat", "home")
+ARMS = ("continue", "hold", "retreat", "home", "reseed", "replan")
+# These arms ask the policy with different random seeds from "continue".
+RESEEDED = ("reseed", "replan")
 CHUNK = 5            # actions executed per policy query
 # Multiples of CHUNK keep query times aligned across arms.
-MACRO_STEPS = {"hold": 10, "retreat": 10, "home": 40}
+MACRO_STEPS = {"hold": 10, "retreat": 10, "home": 40, "replan": 10}
 DEADLINE = 220
 ACTION_ATOL = 1e-7
+PROPRIO_KEYS = ("robot0_eef_pos", "robot0_eef_quat", "robot0_gripper_qpos")
+# Settings that may differ between a run and its resumption.
+RESUMABLE_SETTINGS = ("tasks", "inits", "output", "resume", "port", "no_videos")
 
 
 class Dropout:
@@ -54,8 +64,36 @@ class Dropout:
             applied[-1] = -1.0
         return applied, active
 
+    def disturb(self, requested, step):
+        pass
+
     def finished(self, step):
         return self.close_step is not None and step >= self.close_step + self.delay + self.duration
+
+
+class MissedGrasp:
+    """Move the target object once, just as the policy first commands a close."""
+
+    def __init__(self, move, wait):
+        self.move, self.wait = move, wait
+        self.close_step = None
+
+    def disturb(self, requested, step):
+        if self.close_step is None and requested[-1] > 0.5:
+            self.close_step = step
+            self.move()
+
+    def apply(self, requested, step, np):
+        return np.array(requested, dtype=float), False
+
+    def finished(self, step):
+        return self.close_step is not None and step >= self.close_step + self.wait
+
+
+def nudge_offset(task, init, distance, np):
+    """A fixed, reproducible horizontal direction for each case."""
+    angle = 2 * np.pi * policy_seed(task, init, -1) / 2**32
+    return distance * np.array([np.cos(angle), np.sin(angle)])
 
 
 class ImageCache:
@@ -80,9 +118,14 @@ class ImageCache:
         return inputs
 
 
-def policy_seed(task, init, step):
-    key = "misc-branch-v1:{}:{}:{}".format(task, init, step)
+def policy_seed(task, init, step, salt=""):
+    key = "misc-branch-v1:{}:{}:{}{}".format(task, init, step, salt)
     return int.from_bytes(hashlib.sha256(key.encode()).digest()[:4], "little")
+
+
+def policy_salt(arm):
+    """Extra text that changes the policy's random seed for the reseeded arms."""
+    return ":new-seed" if arm in RESEEDED else ""
 
 
 def macro_action(arm, last_gripper, retreat_z, np):
@@ -92,6 +135,8 @@ def macro_action(arm, last_gripper, retreat_z, np):
     elif arm == "retreat":
         action[2] = retreat_z
         action[-1] = -1.0
+    elif arm == "replan":
+        action[-1] = -1.0          # open the gripper without moving
     else:
         raise ValueError(arm)
     return action
@@ -109,7 +154,7 @@ def home_action(observation, home, convention, Rotation, np):
 
 def run_segment(env, observation, start, query, np, fault=None, arm="continue",
                 last_gripper=-1.0, retreat_z=0.2, stop_at_decision=False,
-                homing=None, deadline=DEADLINE):
+                homing=None, deadline=DEADLINE, history=None):
     """Step from `start` until success, the deadline, or the decision boundary.
 
     `query(step, observation)` returns an action chunk and its input digest.
@@ -136,7 +181,12 @@ def run_segment(env, observation, start, query, np, fault=None, arm="continue",
                 queue.extend(np.array(chunk[:CHUNK], copy=True))
             action = queue.popleft()
         requested_gripper = float(action[-1])
+        if history is not None:
+            record = {key: np.array(observation[key], copy=True) for key in PROPRIO_KEYS}
+            record["requested_action"] = np.array(action, copy=True)
+            history.append(record)
         if fault is not None:
+            fault.disturb(action, step)
             action, _ = fault.apply(action, step, np)
         observation, _, done, _ = env.step(action.tolist())
         step += 1
@@ -195,12 +245,41 @@ def summarize(cases, key="success"):
     return result
 
 
+def case_finished(case):
+    return any(key in case for key in ("branches", "ineligible", "invalid"))
+
+
+def resume_cases(old, settings, script_sha):
+    """Finished cases of an earlier run, after checking it is the same experiment."""
+    def fixed(values):
+        return {k: v for k, v in values.items() if k not in RESUMABLE_SETTINGS}
+    if old.get("script_sha256") != script_sha:
+        raise RuntimeError("The script changed since this run; use a new --output")
+    if fixed(old["settings"]) != fixed(settings):
+        raise RuntimeError("Settings differ from this run; use a new --output")
+    return [case for case in old["cases"] if case_finished(case)]
+
+
+def set_aside(path):
+    """Keep an interrupted case's files under another name."""
+    if path.exists():
+        number = 1
+        while path.with_name("{}.partial{}".format(path.name, number)).exists():
+            number += 1
+        path.rename(path.with_name("{}.partial{}".format(path.name, number)))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--repo", type=Path, default=Path.home() / "misc/openpi")
     parser.add_argument("--tasks", nargs="+", type=int, default=[0, 4, 7])
     parser.add_argument("--inits", nargs="+", type=int, default=[1, 2])
+    parser.add_argument("--fault", choices=("drop", "nudge"), default="drop")
+    parser.add_argument("--nudge-distance", type=float, default=0.06,
+                        help="Metres the target moves for --fault nudge; 0 is the clean control")
+    parser.add_argument("--nudge-wait", type=int, default=20,
+                        help="Steps from the nudge to the decision point")
     parser.add_argument("--delay", type=int, default=20,
                         help="Steps from the first close command to the drop (20 steps = 1 s)")
     parser.add_argument("--duration", type=int, default=10, help="Steps the gripper is forced open")
@@ -211,9 +290,16 @@ def main():
     parser.add_argument("--atol", type=float, default=1e-8)
     parser.add_argument("--port", type=int, default=18765)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--resume", action="store_true",
+                        help="Continue the run in --output, skipping finished cases")
+    parser.add_argument("--no-videos", action="store_true")
     args = parser.parse_args()
     if not 0 < args.retreat_z <= 0.3:
         parser.error("--retreat-z must be in (0, 0.3]")
+    if not 0 <= args.nudge_distance <= 0.1:
+        parser.error("--nudge-distance must be in [0, 0.1] metres")
+    if args.resume and args.output is None:
+        parser.error("--resume needs --output")
 
     os.environ.setdefault("LIBERO_CONFIG_PATH", str(Path.home() / "misc/libero-config"))
     os.environ.setdefault("MUJOCO_GL", "egl")
@@ -236,8 +322,8 @@ def main():
 
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
     output = (args.output or Path.home() / "misc/runs" / ("fault_branch_" + stamp)).expanduser().resolve()
-    output.mkdir(parents=True, exist_ok=False)
-    report = {"branch_version": 2, "completed": False,
+    output.mkdir(parents=True, exist_ok=args.resume)
+    report = {"branch_version": 5, "completed": False,
               "settings": {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()},
               "script_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
               "evaluator_sha256": evaluator_hash, "server_metadata": metadata,
@@ -251,24 +337,35 @@ def main():
     def save():
         audit.write_json(output / "report.json", report)
 
+    if args.resume and (output / "report.json").exists():
+        old = json.loads((output / "report.json").read_text())
+        report["cases"] = resume_cases(old, report["settings"], report["script_sha256"])
+        report["earlier_server_metadata"] = old.get("earlier_server_metadata", []) + [old["server_metadata"]]
+        print("Resuming: {} cases already finished".format(len(report["cases"])), flush=True)
+    finished = {(c["task_id"], c["init_state_id"]) for c in report["cases"]}
     save()
     print("Output: {}".format(output), flush=True)
     suite = benchmark.get_benchmark_dict()["libero_spatial"]()
     spec = int(mujoco.mjtState.mjSTATE_INTEGRATION)
 
-    for task_id in args.tasks:
-        for init_id in args.inits:
+    # Initial states in the outer loop, so a partial run covers every task evenly.
+    for init_id in args.inits:
+        for task_id in args.tasks:
+            if (task_id, init_id) in finished:
+                continue
             np.random.seed(args.seed)
             random.seed(args.seed)
             case = {"task_id": task_id, "init_state_id": init_id}
             report["cases"].append(case)
             case_dir = output / "task_{:02d}_init_{:03d}".format(task_id, init_id)
+            set_aside(case_dir)
             case_dir.mkdir()
             env, instruction = ref._get_libero_env(suite.get_task(task_id), 256, args.seed)
             cache = ImageCache()
+            queries, history = [], []
             try:
-                def query(step, observation):
-                    seed = policy_seed(task_id, init_id, step)
+                def query(step, observation, salt=""):
+                    seed = policy_seed(task_id, init_id, step, salt)
                     inputs = cache.apply(env.get_sim_state(),
                                          shared.request(observation, instruction, seed, ref, np))
                     response = client.infer(inputs)
@@ -278,10 +375,12 @@ def main():
                     if chunk.ndim != 2 or chunk.shape[0] < CHUNK or chunk.shape[1] != 7 \
                             or not np.isfinite(chunk).all():
                         raise RuntimeError("Invalid policy action chunk")
+                    queries.append((step, inputs["observation/image"].copy(),
+                                    inputs["observation/wrist_image"].copy(), chunk.copy()))
                     return chunk, shared.input_digest(inputs, np)
 
                 def video(name, frames):
-                    if frames:
+                    if frames and not args.no_videos:
                         imageio.mimwrite(str(case_dir / (name + ".mp4")), frames, fps=20)
 
                 env.reset()
@@ -297,9 +396,37 @@ def main():
                 helper = controller.set_goal.__func__.__globals__["set_goal_orientation"]
                 convention = controller_hold.orientation_convention(helper, Rotation, np)
 
-                fault = Dropout(args.delay, args.duration)
+                if args.fault == "drop":
+                    fault = Dropout(args.delay, args.duration)
+                else:
+                    goals = env.env.parsed_problem["goal_state"]
+                    if len(goals) != 1 or goals[0][0].lower() != "on":
+                        raise RuntimeError("Nudge needs a single 'on' goal to identify the target")
+                    target = goals[0][1]
+                    joint = env.env.objects_dict[target].joints[0]
+                    offset = nudge_offset(task_id, init_id, args.nudge_distance, np)
+                    case["nudge"] = {"object": target, "offset_m": offset.tolist()}
+
+                    def move():
+                        pose = np.array(env.env.sim.data.get_joint_qpos(joint), copy=True)
+                        case["nudge"]["position_before_m"] = pose[:3].tolist()
+                        if args.nudge_distance:
+                            pose[:2] += offset
+                            env.env.sim.data.set_joint_qpos(joint, pose)
+                            env.env.sim.forward()
+
+                    fault = MissedGrasp(move, args.nudge_wait)
                 trunk = run_segment(env, observation, 0, query, np, fault=fault, stop_at_decision=True,
-                                    deadline=args.deadline)
+                                    deadline=args.deadline, history=history)
+                saved = {"actions": trunk[1], "states": trunk[2]}
+                if history:
+                    for key in history[0]:
+                        saved[key] = np.stack([record[key] for record in history])
+                if queries:
+                    for index, key in enumerate(("query_step", "query_image", "query_wrist_image",
+                                                 "query_chunk")):
+                        saved[key] = np.stack([query_record[index] for query_record in queries])
+                np.savez_compressed(str(case_dir / "trunk.npz"), **saved)
                 row, observation = trunk[0], trunk[4]
                 video("trunk", trunk[3])
                 case["trunk"] = dict(row, close_step=fault.close_step)
@@ -313,7 +440,6 @@ def main():
                 snapshot = audit.capture(env, spec, mujoco, np)
                 digest = shared.observation_digest(observation, np)
                 np.savez_compressed(str(case_dir / "decision_point.npz"), step=step,
-                                    trunk_actions=trunk[1], trunk_states=trunk[2],
                                     **{key: np.asarray(observation[key]) for key in shared.OBS_KEYS})
 
                 def branch(arm):
@@ -321,7 +447,9 @@ def main():
                     if shared.observation_digest(restored, np) != digest:
                         raise RuntimeError("Restored observation differs from the decision point")
                     result = run_segment(
-                        env, restored, step, query, np, arm=arm, last_gripper=gripper,
+                        env, restored, step,
+                        lambda at, obs: query(at, obs, policy_salt(arm)), np,
+                        arm=arm, last_gripper=gripper,
                         retreat_z=args.retreat_z, deadline=args.deadline,
                         homing=lambda obs: home_action(obs, home, convention, Rotation, np))
                     result[0]["success_by_220"] = result[0]["success"] and result[0]["end_step"] <= DEADLINE
@@ -342,8 +470,11 @@ def main():
                 np.savez_compressed(str(case_dir / "continue_repeat.npz"), actions=again[1], states=again[2])
                 case["repeat_check"] = repeat_check(first, again, np, args.atol)
                 if not case["repeat_check"]["matched"]:
+                    case["invalid"] = "continue did not repeat"
+                    print("task={} init={} repeat=FAILED {}".format(task_id, init_id, case["repeat_check"]),
+                          flush=True)
                     save()
-                    raise RuntimeError("Continue did not repeat: {}".format(case["repeat_check"]))
+                    continue
                 case["branches"] = branches
                 case["image_sets_reused"] = cache.reused
                 print("task={} init={} decision={} {} repeat=OK".format(
@@ -359,6 +490,7 @@ def main():
 
     report["summary"] = summarize(report["cases"])
     report["summary_by_220"] = summarize(report["cases"], "success_by_220")
+    report["invalid_cases"] = sum("invalid" in c for c in report["cases"])
     report["completed"] = True
     save()
     print(json.dumps(report["summary"], indent=2), flush=True)
