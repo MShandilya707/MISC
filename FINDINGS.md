@@ -285,3 +285,29 @@ Unseen fault, logistic readings (timeout in brackets): nudge 71/73, 2.1%, step 1
 - Simple readings probe beats the timeout on unseen faults and tasks, mainly in alarm time (and in false alarms for drop).
 - Images and the GRU do not help on unseen tasks or faults; GRU+images is worst. This does not rule out other features or a tuned GRU.
 - No uncertainty ranges yet; many models compared; agent not tested.
+
+## Uncertainty ranges for detection (26 December 2026)
+
+Rerun (`runs/detect_eval_v2.json`) reproduced all 105 results of v1. Alarm times are now saved.
+95% bootstrap ranges against the plain timeout at the 5% budget, paired on the same runs
+(`detect_intervals.py`). "Earlier" is the difference in median alarm step of caught failures.
+Ranges cover which cases were tested, not retraining, seeds or threshold choice; no correction
+for the number of comparisons.
+
+Logistic regression on robot readings:
+
+| Test | Steps earlier | Range (by start) | Range (by task) | Failures caught | Tasks earlier |
+|---|---|---|---|---|---|
+| New starts | 60 | 50 to 70 | 25 to 80 | -2.4% | 8 of 10 |
+| Unseen tasks | 55 | 45 to 65 | 25 to 70 | -1.4% | 8 of 10 |
+| Unseen nudge | 85 | 55 to 105 | 15 to 115 | -2.7% | 8 of 9 |
+| Unseen drop | 65 | 40 to 75 | **-20 to 75** | 0% | 4 of 8 |
+| Unseen goal move | 38 | 30 to 53 | 20 to 60 | **-7.9%** | 8 of 10 |
+
+- The earlier-alarm result holds for new starts, unseen tasks, nudge and goal move. It is **not
+  solid for unseen drop** when tasks are resampled.
+- The price is some missed failures (timeout catches all by the deadline).
+- GRU on readings alarms earlier still (starts 85, tasks 60) but misses more on new starts
+  (-4.2%) and interrupts more good runs on unseen tasks (+3.9%, range 2.1 to 5.7). This
+  corrects the earlier "GRU did not help": it is a trade-off.
+- GRU with images misses the most (-10% to -23% of failures).

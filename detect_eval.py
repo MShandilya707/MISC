@@ -175,7 +175,8 @@ def splits(runs):
 
 
 def evaluate(runs, features, output, models=MODELS):
-    found = {}   # (group, model, budget) -> list of (run, alarm step)
+    found = {}   # (group, model, budget) -> {run index: alarm step or None}
+    cases = [{k: r[k] for k in ("task", "init", "fault", "failed")} for r in runs]
     for number, (group, train, test) in enumerate(splits(runs)):
         with_images = None
         for model in models:
@@ -189,9 +190,11 @@ def evaluate(runs, features, output, models=MODELS):
                 cut = rm.threshold_for(scores, [runs[i]["failed"] for i in train], budget)
                 for i, risk in zip(test, on_test):
                     alarm = rm.first_alarm(rm.alarm_score(risk, in_a_row), runs[i]["times"], cut)
-                    found.setdefault((group, model, budget), []).append((runs[i], alarm))
-        result = {"{} | {} | {}".format(*key): rm.score([r for r, _ in v], [a for _, a in v])
+                    found.setdefault((group, model, budget), {})[int(i)] = alarm
+        result = {"{} | {} | {}".format(*key): rm.score([runs[i] for i in v], list(v.values()))
                   for key, v in found.items()}
+        alarms = {"{} | {} | {}".format(*key): v for key, v in found.items()}
+        output.with_suffix(".alarms.json").write_text(json.dumps({"runs": cases, "alarms": alarms}))
         output.write_text(json.dumps({"splits_done": number + 1, "results": result}, indent=1))
         print("split {} ({}) done".format(number + 1, group), flush=True)
     return result
