@@ -1,0 +1,95 @@
+# Project journal
+
+One entry per working day: plan, what was done, result, what changed. **Add new entries at the bottom of
+"Entries"** and update "Plan from here". Built on 27 December from the progress notes, git history, the
+findings log and our chats. Dates are Singapore/China time, so they can differ by a day from server
+timestamps. No record was found for 15 to 18 December or 21 December.
+
+## Entries
+
+### 11–12 December
+- **Plan:** predict failure and choose a recovery; full draft by 10 January, submit 1 March.
+- **Done:** set up the lab PC; ran pi05 in LIBERO; built save and restore; ran a first recovery pilot.
+- **Results:** clean tasks 10/10. Pilot: continue 8/15, hold 7/15, retract 6/15. The first restore method drifted.
+- **Changed:** restore method fixed. The broad idea was judged not new enough and needed narrowing.
+
+### 13 December
+- **Plan:** find natural failures to learn from.
+- **Done:** ran more clean episodes on tasks 4 and 7.
+- **Results:** 20 of 20 succeeded.
+- **Changed:** stopped looking for natural failures; planned injected faults.
+
+### 14 December
+- **Plan:** supervisor brief.
+- **Done:** brief written (`supervisor_december_brief_2026-12-14.md`, drafted on the 12th).
+
+### 19–20 December
+- **Plan:** move to the A100.
+- **Done:** installed the policy environment through a tunnel from the laptop.
+- **Results:** model runs, same output for the same input and seed. Simulator not yet installed.
+- **Changed:** compute moved to an A100 (not the two A800s discussed earlier).
+
+### 22 December
+- **Plan:** get the simulator working and test recoveries.
+- **Done:** fixed rendering; clean tasks; replay check; first fault cases.
+- **Results:** clean 10/10, replay 18/18. Six fault cases: no rescues and no harms.
+- **Changed:** added a "return to start" recovery and a longer deadline.
+
+### 23 December
+- **Plan:** find a fault that causes enough failures.
+- **Done:** sweeps over all 10 tasks; tracked down why repeats differed.
+- **Results:** one pixel off by 1 could change the outcome. Gripper drop caused few failures; missed grasp more.
+- **Changed:** reuse images for identical states; switched to the missed-grasp fault.
+
+### 24 December
+- **Plan:** learn when to intervene and what to do.
+- **Done:** 500 paired cases at an early decision point and 500 cases at a later one; failure predictors;
+  action selector; step-by-step monitor. Supervisor sent ideas: focus on detection, a GRU, an agent.
+- **Results:** prediction improved sharply later in a run (up to 0.91). Choosing a recovery gave no clear gain.
+  The monitor warned well before a time limit. A first GRU was not better.
+- **Changed:** **the biggest change so far: recovery parked, the paper is now about early failure detection.**
+
+### 25 December
+- **Plan:** collect a proper detection dataset.
+- **Done:** pilot of 20 runs per fault setting.
+- **Results:** the drop and goal-move faults were too weak.
+- **Changed:** longer drop (80 steps), larger and later goal move (15 cm, delay 40).
+
+### 26 December
+- **Plan:** main detection test, then an agent and a published baseline.
+- **Done:** 1,000 runs; three-way test; uncertainty ranges; pushed code to GitHub; tried to download an agent
+  model; read related papers; wrote the SAFE comparison.
+- **Results:** 212 failures. A simple detector warns about 60 steps earlier than a time limit and misses a few
+  failures. Model download about 37 KB/s. Re-running the policy does not give exactly the same actions.
+- **Changed:** agent paused until the model can get to the server. For SAFE, you chose to accept near-matching
+  actions and report the differences.
+
+### 27 December
+- **Plan:** finish the SAFE comparison; get the records in order.
+- **Done:** policy features extracted for all 1,000 runs; fixed a missing library; training started.
+  Wrote `RESULTS_SUMMARY.md`, `PATH.md` and this journal.
+- **Results:** 197 of 37,423 queries (0.5%) differ by more than 0.01. SAFE results not in yet.
+
+## Plan from here
+
+| When | What | State |
+|---|---|---|
+| Now | SAFE training finishes; compare with time limit and logistic detector | Running |
+| Next | Check related work against the PDFs; start the introduction | Not started |
+| Waiting | Supervisor: how to get the agent model onto the server | You are asking |
+| 12–18 January | Agent comparison (if the model is available); UR5 rehearsal | Planned |
+| From 19 January | UR5 with your supervisor's policy, detector raising alarms only | Planned |
+| 1 February | Decide: IROS 2027 or RA-L | |
+| 1 March | IROS deadline as found (confirm on the official site) | |
+
+Target: about 70% of the project done by the end of January. Acceptance cannot be promised.
+
+## Entry template
+
+```
+### <date>
+- **Plan:**
+- **Done:**
+- **Results:**
+- **Changed:**
+```

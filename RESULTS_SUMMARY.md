@@ -1,0 +1,73 @@
+# What we have found, and what it means for you
+
+As of 27 December 2026. This is the short version. Exact settings and every table are in [FINDINGS.md](FINDINGS.md).
+
+## In one paragraph
+
+Your paper is now about **detecting early that a robot policy is going to fail**. A very simple detector
+(logistic regression on the robot's joint, gripper and action readings) raises its alarm about **60 steps
+earlier** than just waiting for a time limit, about 3 seconds of simulated time, at about the same rate of
+false alarms. It misses a few failures that the time limit catches. Adding camera features or a small
+neural network (GRU) has not clearly helped. The comparison with a published method (SAFE) is running now.
+
+## Main result: detection (1,000 runs, 212 failures)
+
+At the setting where about 5 in 100 good runs are interrupted by mistake:
+
+| Detector | New starting positions | Unseen tasks |
+|---|---|---|
+| Time limit only | 212 of 212 caught, step 240 | 212 of 212, step 240 |
+| Logistic, robot readings | 207 caught, step 180 | 209, step 185 |
+| Logistic, readings + images | 208 caught, step 175 | 202, step 185 (more false alarms: 9.6%) |
+| GRU, readings | 203 caught, step 155 | 208, step 180 (more false alarms: 8.6%) |
+| GRU, readings + images | 191 caught, step 155 | 179, step 195 |
+
+"Step" is the typical step at which the alarm fires for a failure it catches. Lower is earlier.
+
+**What it means for you**
+- You have a result that holds on tasks the detector never saw.
+- It is a trade: earlier warning, but a few missed failures. Say both.
+- On an unseen fault where the gripper drops the object, the advantage in timing is not solid when tasks
+  are resampled. Don't claim it for that fault.
+- The faults are ones we injected. Only 3 of the 212 failures happened without one, so this says nothing
+  yet about natural failures.
+- The ranges do not account for retraining or for how many detectors were compared.
+
+## Earlier experiments (recovery), and why we moved on
+
+| Experiment | Result | What it means |
+|---|---|---|
+| 500 paired cases, early decision point | Always continuing: 424 successes. Always holding still: 435. Best choice every time: 452 | Little room to improve |
+| Recoveries "retreat" and "home" | Broke 50 and 44 runs that would have succeeded | Intervening can do real harm |
+| Choosing a recovery per case | No clear gain over never intervening (later decision point); 2 cases over always holding (early) | Not a paper result as it stands |
+| Predicting failure later in a run | Much easier than at the early point (up to 0.91 on a scale where 0.5 is guessing) | This led to the detection direction |
+
+Recovery is parked, not disproved. The harm figures can support a sentence in the introduction about why
+a false alarm matters.
+
+## Things to report honestly in the paper
+
+- **Camera rendering is not perfectly repeatable.** One pixel value off by 1 was enough to change what the
+  robot did. We reuse the first images when the state is identical.
+- **Re-running the policy does not give exactly the same actions.** For the SAFE comparison, the typical
+  difference was 0.0018; 197 of 37,423 queries (0.5%) differed by more than 0.01, the largest by 1.69.
+  You chose to accept this and report it.
+
+## Not finished
+
+| Item | State |
+|---|---|
+| SAFE comparison | Features done; detectors training on the server. No results yet. Do this before claiming anything about your detector |
+| Multimodal agent (your supervisor's idea) | Not tested. The model could not be downloaded to the server (about 37 KB/s). You are asking your supervisor |
+| Related work | Drafted in [paper/related_work.md](paper/related_work.md). Check it against the PDFs |
+| Real UR5 | From 19 January. Nothing run on it yet |
+
+**Already done by others, so don't claim it:** a detector combined with a vision-language model (Sentinel),
+and testing on unseen tasks (SAFE, FailureSpot). We saw no comparison against a time limit and no testing
+on unseen fault types in what was read, but the reading was partial.
+
+## If your supervisor asks today
+
+"A simple probe on proprioception and actions warns about 60 steps earlier than a timeout at a matched
+false-alarm rate, on new starting positions and unseen tasks, missing a few failures. Images and a GRU have
+not clearly helped. A SAFE-style baseline is training now."

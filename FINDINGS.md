@@ -311,3 +311,19 @@ Logistic regression on robot readings:
   (-4.2%) and interrupts more good runs on unseen tasks (+3.9%, range 2.1 to 5.7). This
   corrects the earlier "GRU did not help": it is a trade-off.
 - GRU with images misses the most (-10% to -23% of failures).
+
+## Re-running the policy on saved inputs does not reproduce actions exactly (26 Dec)
+
+Three runs (67 queries), same seed and saved inputs, new process on the A100. openpi's own
+`infer` differs from the saved actions by a median of about 0.0025 per query; 2 of 67 queries
+differ by more than 0.01, the worst by 0.49 in the gripper value of an executed action.
+Our rewritten sampling loop behaves the same (1 of 67 one at a time, 4 of 67 batched of 16),
+so the difference is not from the rewrite. Cause not established. Earlier exact repeats were
+all within one server process. The pre-set SAFE feature check (every action within 0.01)
+therefore fails; no features have been extracted yet.
+
+Decision (26 Dec, user's): extract one query at a time, reject a run only if its median
+difference exceeds 0.01, save every query's difference and report the share over 0.01.
+
+Policy features extracted for all 1000 runs (27 Dec): 37423 queries, shape (37423, 4, 1024).
+Median action difference 0.00183; 197 queries (0.53%) over 0.01; largest 1.69.
