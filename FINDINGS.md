@@ -253,3 +253,35 @@ Early decision point (500 cases, `runs/selector_wait20.json`): never 424, always
 - 74 of 76 failures are nudge runs. Among nudge runs alone it interrupts 19 of 176 successful ones (11%), so it partly detects the nudge itself.
 - Tasks seen in training; one fault type; not yet run live. Logistic prediction takes about 0.013 ms (features not timed).
 - Not tested: whether any recovery works when started at these alarm times.
+
+## Supervisor's ideas and a first GRU (24 December 2026)
+
+Suggested: focus on detection; GRU over a short history; a multimodal agent (inspired by OpenAI Skydive / the Freefall repo) as context and/or second monitor.
+
+- `gru_monitor.py`, one seed, untuned, readings only, same protocol as version 1. At 5% interruptions: 63 of 76 caught, median step 105, 49 by step 150 (logistic: 75, 130, 49). Not better so far. Vision history not tested (not saved yet).
+- Freefall is a screen-control agent for a desktop, not a robot or camera monitor.
+- Prior work to read before claiming novelty (from search summaries only): Sentinel arXiv 2410.04640 (fast detector + VLM monitor), FailureSpot 2609.04277 (LSTM/MLP on VLA internals), TRACE 2612.06941, VLA-FAIL 2606.21386.
+
+## Detection collection pilot (25 December 2026)
+
+`collect_detection.py`, 20 runs each (10 tasks, starting positions 1-2). Failures: none 1, nudge 5, drop 2 (delay 20, 30 steps open), goal move 2 (10 cm, delay 20). Fault fired in every run. Drop and goal look too weak; 20 runs is a rough estimate. Next: drop 80 steps; goal 15 cm, delay 40.
+
+## Main detection results (26 December 2026)
+
+Data `runs/detect_main` (server) / `runs/detect_packed.npz`: 1000 runs, 212 failures (none 3, nudge 70, drop 53, goal 86; 24 goal runs ended before the fault). `detect_eval.py`, `runs/detect_eval_v1.json`. Images: pi05 SigLIP features, 2x2, current frame, PCA 32. GRU: one seed, untuned.
+
+At a 5% interruption budget: failures caught / successful test runs actually interrupted / median alarm step.
+
+| Detector | New starting positions | Unseen tasks |
+|---|---|---|
+| Timeout | 212/212, 4.3%, 240 | 212/212, 4.7%, 240 |
+| Logistic readings | 207, 4.3%, 180 | 209, 5.5%, 185 |
+| Logistic readings+images | 208, 3.8%, 175 | 202, 9.6%, 185 |
+| GRU readings | 203, 4.4%, 155 | 208, 8.6%, 180 |
+| GRU readings+images | 191, 5.7%, 155 | 179, 8.2%, 195 |
+
+Unseen fault, logistic readings (timeout in brackets): nudge 71/73, 2.1%, step 155 (73, 1.4%, 240); drop 56/56, 4.7%, 145 (56, 17%, 210); goal 82/89, 3.9%, 198 (89, 2.4%, 235).
+
+- Simple readings probe beats the timeout on unseen faults and tasks, mainly in alarm time (and in false alarms for drop).
+- Images and the GRU do not help on unseen tasks or faults; GRU+images is worst. This does not rule out other features or a tuned GRU.
+- No uncertainty ranges yet; many models compared; agent not tested.

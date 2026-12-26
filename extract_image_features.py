@@ -17,14 +17,14 @@ CAMERAS = ("query_image", "query_wrist_image")
 GRID = 4
 
 
-def pool(tokens):
-    """Average a square patch grid (batch, side*side, width) down to GRID x GRID."""
+def pool(tokens, size=GRID):
+    """Average a square patch grid (batch, side*side, width) down to size x size."""
     batch, count, width = tokens.shape
     side = int(round(count ** 0.5))
-    if side * side != count or side % GRID:
+    if side * side != count or side % size:
         raise ValueError("Unexpected token count {}".format(count))
-    block = side // GRID
-    grid = tokens.reshape(batch, GRID, block, GRID, block, width)
+    block = side // size
+    grid = tokens.reshape(batch, size, block, size, block, width)
     return grid.mean(axis=(2, 4)).astype(np.float16)
 
 
