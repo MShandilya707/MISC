@@ -51,6 +51,14 @@ class LiveDetectTests(unittest.TestCase):
         later = [dict(x, monitor=dict(x["monitor"], alarm_step=None)) for x in failed]
         self.assertEqual(live_detect.paired(failed, later)[0], 290.0)   # 330 against 40
 
+    def test_time_limit_only_fires_on_runs_that_reach_it(self):
+        labels = [{"end_step": e, "success": s, "fault": "none", "analysis_only": {"fault_step": None}}
+                  for e, s in ((330, False), (200, True), (241, True), (240, True))]
+        found = live_detect.time_limit(labels, 240)
+        self.assertEqual([x["monitor"]["alarm_step"] for x in found], [240, None, 240, None])
+        summary = live_detect.summarise(found)
+        self.assertEqual((summary["all"]["caught"], summary["all"]["interrupted"]), (1, 1))
+
     def test_no_alarm_below_threshold(self):
         monitor = live_detect.Monitor(model(0.6), task=0)
         observation = {"robot0_eef_pos": np.zeros(3), "robot0_eef_quat": np.zeros(4),

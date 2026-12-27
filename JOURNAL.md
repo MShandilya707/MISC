@@ -84,6 +84,8 @@ timestamps. No record was found for 15 to 18 December or 21 December.
   579 ms at worst: not reliably real time.
 - **Final test (320 fresh runs):** both detectors caught 73 of 75 failures at about 5% false alarms; combined
   warns 10 steps sooner but is not reliably real time. Positions 30-37 are now used.
+- **Time limit added to the final test:** readings detector warns 57 steps sooner on average, combined 67, at
+  similar false alarms, missing 2 of 75.
 
 ## Plan from here
 

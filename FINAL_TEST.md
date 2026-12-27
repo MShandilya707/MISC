@@ -47,3 +47,17 @@ Report whatever comes out, including if the combined detector is no better.
 
 The per-fault rows were not part of the main comparison. False alarms under the goal move are well above the
 5% target for both detectors. A time limit was not part of this test's comparison.
+
+## Added after the result: a plain time limit
+
+Not part of the rules written beforehand. The limit (step 240) was set on the 1,000 training runs at the same
+5% budget, then applied to the same 320 runs. `logs/final_compare.log` (server).
+
+| | Failures caught | Successful runs interrupted | Median alarm step | Median steps after fault |
+|---|---|---|---|---|
+| Time limit | 75/75 (automatic) | 12/245 (4.9%) | 240 | 179 |
+| Readings only | 73/75 | 13/245 (5.3%) | 165 | 113 |
+| Combined | 73/75 | 14/245 (5.7%) | 160 | 100 |
+
+Mean steps sooner than the time limit on failed runs (a miss counting as 330): readings 57 (95% by task 16 to
+80), combined 67 (32 to 88).

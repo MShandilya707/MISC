@@ -50,6 +50,9 @@ checks, so it is **not reliably real time yet**.
 | Readings only (real time) | 73 of 75 | 5.3% | 165 |
 | Readings + policy features | 73 of 75 | 5.7% | 160 |
 
+Against a plain time limit (step 240; 75 of 75 caught by construction, 4.9% interrupted; added after the test),
+the readings detector warns **57 steps, about 3 seconds, sooner** on average, missing 2 failures.
+
 The combined one warns 10 steps (half a second) sooner on the same runs, but getting its features sometimes
 took over a second. **Use the simple one as the real-time detector.** Both raise too many false alarms when the
 goal is moved (12% and 16%).

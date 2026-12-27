@@ -164,6 +164,19 @@ def replay_folder(folder, model):
     return out
 
 
+def time_limit(labels, limit):
+    """The same labels, with `monitor` replaced by a plain time limit at the same checks."""
+    out = []
+    for label in labels:
+        alarm = next((t for t in range(FIRST, label["end_step"], 5) if t >= limit), None)
+        fault = label["analysis_only"]["fault_step"]
+        out.append(dict(label, monitor={
+            "alarm_step": alarm, "checks": 0,
+            "steps_after_fault": None if alarm is None or fault is None else alarm - fault,
+            "median_check_ms": None, "max_check_ms": None}))
+    return out
+
+
 def paired(live, other, draws=2000):
     """Live detector against the replayed one on the same failed runs, resampling whole tasks."""
     step = lambda x: DEADLINE if x["monitor"]["alarm_step"] is None else x["monitor"]["alarm_step"]
@@ -194,6 +207,8 @@ def summarise(labels):
             "median_steps_after_fault": float(np.median(delays)) if delays else None,
             "alarms_before_fault": sum(d < 0 for d in delays)}
     checks = [x["monitor"] for x in labels if x["monitor"]["checks"]]
+    if not checks:
+        return out
     out["timing"] = {"median_check_ms": float(np.median([m["median_check_ms"] for m in checks])),
                      "slowest_check_ms": float(max(m["max_check_ms"] for m in checks)),
                      "time_between_checks_ms": 5 * 1000 / CONTROL_HZ}
@@ -218,6 +233,7 @@ def main(argv=None):
     compare = commands.add_parser("compare")
     compare.add_argument("folder", type=Path)
     compare.add_argument("model", type=Path, help="readings model to replay")
+    compare.add_argument("--time-limit", type=int, help="also compare a time limit at this step")
     args = parser.parse_args(argv)
     if args.command == "train":
         train(args.packed, args.output, args.budget, args.features)
@@ -235,6 +251,15 @@ def main(argv=None):
         if args.command == "compare":
             print("live warns sooner by {:.1f} steps on failed runs (95% by task {:.1f} to {:.1f})".format(
                 *paired(labels, other)))
+            if args.time_limit:
+                limit = time_limit(labels, args.time_limit)
+                print("== time limit at step {}".format(args.time_limit))
+                for name, values in summarise(limit).items():
+                    if name != "timing":
+                        print(name, "  ".join("{}={}".format(k, v) for k, v in values.items()))
+                for title, found in (("combined", labels), ("readings only", other)):
+                    print("{} warns sooner than the time limit by {:.1f} steps (95% by task {:.1f} to {:.1f})".format(
+                        title, *paired(found, limit)))
     else:
         parser.print_help()
 
