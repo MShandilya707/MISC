@@ -9,6 +9,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import live_detect
+import serve_seeded_policy as serve
 from test_collect_detection import CollectTests
 
 WIDTH = len(live_detect.readings(np.zeros((31, 3)), np.zeros((31, 4)), np.zeros((31, 2)),
@@ -37,6 +38,19 @@ class LiveDetectTests(unittest.TestCase):
             self.assertEqual(summary["drop"]["interrupted"], 1)
             self.assertEqual(summary["timing"]["time_between_checks_ms"], 250)
 
+    def test_replay_on_saved_runs_matches_live(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out, saved = Path(tmp) / "run", Path(tmp) / "model.npz"
+            np.savez(str(saved), **model(0.4))
+            CollectTests.run_main(None, out, ["--monitor", str(saved)])
+            live = [json.loads(p.read_text()) for p in sorted(out.glob("*.json")) if p.name != "settings.json"]
+            other = live_detect.replay_folder(out, live_detect.load_model(saved))
+        self.assertEqual([x["monitor"]["alarm_step"] for x in live],
+                         [x["monitor"]["alarm_step"] for x in other])
+        failed = [dict(x, success=False) for x in live]
+        later = [dict(x, monitor=dict(x["monitor"], alarm_step=None)) for x in failed]
+        self.assertEqual(live_detect.paired(failed, later)[0], 290.0)   # 330 against 40
+
     def test_no_alarm_below_threshold(self):
         monitor = live_detect.Monitor(model(0.6), task=0)
         observation = {"robot0_eef_pos": np.zeros(3), "robot0_eef_quat": np.zeros(4),
@@ -52,6 +66,39 @@ class LiveDetectTests(unittest.TestCase):
     def test_refuses_history_of_the_wrong_length(self):
         with self.assertRaises(RuntimeError):
             live_detect.Monitor(model(0.6), 0).check(30, [], {})
+
+
+class CombinedTests(unittest.TestCase):
+    def test_features_are_used_and_required(self):
+        m = model(0.9)
+        m.update(feature_mean=np.zeros(8, np.float32), basis=np.ones((8, 1), np.float32),
+                 mean=np.zeros(WIDTH + 1), scale=np.ones(WIDTH + 1), weights=np.zeros(WIDTH + 2))
+        m["weights"][-2] = 1.0                             # only the feature component counts
+        observation = {"robot0_eef_pos": np.zeros(3), "robot0_eef_quat": np.zeros(4),
+                       "robot0_gripper_qpos": np.zeros(2)}
+        history = [dict(observation, requested_action=np.zeros(7))] * 30
+        monitor = live_detect.Monitor(m, 0)
+        monitor.check(30, history, observation, np.ones((4, 2), np.float16), 12.0)
+        self.assertAlmostEqual(monitor.checks[0][1], 1 / (1 + np.exp(-8)), places=6)
+        self.assertEqual(monitor.result(None)["median_feature_ms"], 12.0)
+        with self.assertRaises(RuntimeError):
+            live_detect.Monitor(m, 0).check(30, history, observation)
+
+    def test_server_adds_features_without_changing_actions(self):
+        class Policy:
+            _rng = None
+
+            def infer(self, inputs):
+                inputs.clear()                              # a transform may consume its input
+                return {"actions": self._rng}
+
+        seen = []
+        adapter = serve.SeededPolicy(Policy(), lambda s: s * 2,
+                                     lambda inputs, seed: seen.append((dict(inputs), seed)) or "f")
+        result = adapter.infer({"prompt": "p", "misc_policy_seed": 3})
+        self.assertEqual((result["actions"], result["misc_features"]), (6, "f"))
+        self.assertEqual(seen, [({"prompt": "p"}, 3)])
+        self.assertGreaterEqual(result["misc_feature_ms"], 0)
 
 
 if __name__ == "__main__":

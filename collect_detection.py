@@ -68,9 +68,10 @@ def run_case(env, observation, query, fault, np, deadline, monitor=None):
     queries, history = [], []
 
     def recorded(step, observation):
-        if monitor is not None and monitor.check(step, history, observation):
-            print("ALARM at step {}".format(step), flush=True)   # warn only; the run continues
         chunk, images = query(step, observation)
+        if monitor is not None and monitor.check(step, history, observation,
+                                                 images.get("misc_features"), images.get("misc_feature_ms")):
+            print("ALARM at step {}".format(step), flush=True)   # warn only; the run continues
         queries.append((step, images["observation/image"].copy(),
                         images["observation/wrist_image"].copy(), np.array(chunk, copy=True)))
         return chunk, str(step)
@@ -208,6 +209,9 @@ def main(argv=None):
                         if chunk.ndim != 2 or chunk.shape[0] < branch.CHUNK or chunk.shape[1] != 7 \
                                 or not np.isfinite(chunk).all():
                             raise RuntimeError("Invalid policy action chunk")
+                        for key in ("misc_features", "misc_feature_ms"):
+                            if key in response:
+                                inputs[key] = response[key]
                         return chunk, inputs
 
                     env.reset()

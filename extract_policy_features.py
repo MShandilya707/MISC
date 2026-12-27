@@ -142,7 +142,7 @@ def diagnose(folder, methods, count=3):
                           int(steps[query]), row, column), flush=True)
 
 
-def policy_backend(checkpoint, batch):
+def policy_backend(checkpoint, batch, policy=None):
     """openpi's sampling loop, written out so the last layer can be returned."""
     import einops
     from flax import nnx
@@ -153,7 +153,8 @@ def policy_backend(checkpoint, batch):
     from openpi.policies import policy_config
     from openpi.training import config
 
-    policy = policy_config.create_trained_policy(config.get_config("pi05_libero"), checkpoint)
+    if policy is None:
+        policy = policy_config.create_trained_policy(config.get_config("pi05_libero"), checkpoint)
     model = policy._model
 
     def run(model, observation, noise):

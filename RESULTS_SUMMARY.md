@@ -33,6 +33,27 @@ At the setting where about 5 in 100 good runs are interrupted by mistake:
   yet about natural failures.
 - The ranges do not account for retraining or for how many detectors were compared.
 
+## Adding the policy's internal features helps
+
+Readings plus features warns **14 steps sooner on new starts** and 26 sooner on an unseen goal move, at about
+the same false-alarm rate. On unseen tasks the gain (6 steps) is not solid. Features alone are much worse.
+It needs access to the policy's internals. Run live on 80 new runs it caught 17 of 17 failures and
+interrupted 3 of 63 good runs. Getting the features took 94 ms typically but up to 579 ms, against 250 ms between
+checks, so it is **not reliably real time yet**.
+
+## Final test on fresh positions (the figures to quote)
+
+320 new runs, 75 failures, rules written beforehand ([FINAL_TEST.md](FINAL_TEST.md)).
+
+| Detector | Failures caught | Good runs interrupted | Typical warning step |
+|---|---|---|---|
+| Readings only (real time) | 73 of 75 | 5.3% | 165 |
+| Readings + policy features | 73 of 75 | 5.7% | 160 |
+
+The combined one warns 10 steps (half a second) sooner on the same runs, but getting its features sometimes
+took over a second. **Use the simple one as the real-time detector.** Both raise too many false alarms when the
+goal is moved (12% and 16%).
+
 ## It runs live (simulation)
 
 On 80 new runs beside the policy, the detector caught **19 of 19 failures** and wrongly interrupted 2 of 61

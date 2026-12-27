@@ -78,6 +78,12 @@ timestamps. No record was found for 15 to 18 December or 21 December.
   unseen tasks); the MLP misses slightly fewer; the SAFE-style LSTM misses most. Live pilot not yet started then.
 - **Live pilot:** 19 of 19 failures caught, 2 of 61 good runs interrupted, 0.4 ms per check. The detector now
   runs in real time in simulation.
+- **Readings plus policy features:** 14 steps sooner on new starts, 26 on unseen goal move; not solid on unseen
+  tasks. Not yet run live.
+- **Combined detector live:** 17 of 17 caught, 3 of 63 good runs interrupted. Features take 94 ms typically,
+  579 ms at worst: not reliably real time.
+- **Final test (320 fresh runs):** both detectors caught 73 of 75 failures at about 5% false alarms; combined
+  warns 10 steps sooner but is not reliably real time. Positions 30-37 are now used.
 
 ## Plan from here
 

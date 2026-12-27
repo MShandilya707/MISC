@@ -382,3 +382,39 @@ starting positions 28-29, not used in training. 80 runs. Warns only; the run is 
 
 Check time: median 0.43 ms, slowest 3.3 ms, against 250 ms between checks. The goal move never fired in 2
 runs. Small sample (19 failures). Positions 28-29 are now seen; keep 30 onwards untouched.
+
+## Readings plus policy features (27 Dec)
+
+`combine_eval.py`, `runs/combine_eval.json`, same splits, 5% budget. Policy features reduced to 32 or 128
+principal components fitted on training runs; input set chosen per split on training runs. The readings-only
+baseline reproduced the offline alarms exactly. Caught / good runs interrupted / median step.
+
+| Test | Readings only | Chosen (usually readings + 128) | Mean steps sooner (95%, by task) |
+|---|---|---|---|
+| New starts | 207, 4.3%, 180 | 208, 4.2%, 165 | 14 (9 to 19) |
+| Unseen tasks | 209, 5.5%, 185 | 210, 5.2%, 175 | 6 (-2 to 14) |
+| Unseen nudge | 71, 2.1%, 155 | 70, 2.8%, 143 | 13 (6 to 23) |
+| Unseen drop | 56, 4.7%, 145 | 56, 5.0%, 143 | 4 (-1 to 6) |
+| Unseen goal move | 82, 3.9%, 198 | 85, 5.4%, 170 | 26 (20 to 33) |
+
+Policy features alone are much worse (146/212 on new starts). Needs access to the policy's internals. Not run
+live: the time to get features from the running policy is not measured.
+
+## Combined detector, first live run (27 Dec)
+
+`run_live_combined.sh`, `runs/live_combined` (server). Replay of all 1000 saved runs through the live code:
+0 different alarms. 80 runs on starting positions 28-29.
+
+| | Failures caught | Good runs interrupted | Median alarm step | Median steps after fault |
+|---|---|---|---|---|
+| Combined | 17 of 17 | 3 of 63 | 165 | 82 |
+| Readings only (earlier, separate runs) | 19 of 19 | 2 of 61 | 170 | 118 |
+
+The two rows are different executions (outcomes differ), so this is not a paired comparison.
+Feature time on the server: median 94 ms, slowest 579 ms. Monitor: median 0.9 ms, slowest 44 ms. Time between
+checks: 250 ms. The policy's own inference time is not included.
+
+## Final test on starting positions 30-37 (27 Dec)
+
+Rules and full results in `FINAL_TEST.md`. 73/75 failures caught by both; combined 5.7% and readings 5.3% of
+successful runs interrupted; combined 9.9 steps sooner (95% by task 4.4 to 17.2). Features took up to 1153 ms.
