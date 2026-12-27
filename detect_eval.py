@@ -18,6 +18,7 @@ import numpy as np
 import torch
 
 import failure_predictor as fp
+from live_detect import readings
 import realtime_monitor as rm
 
 FAULTS = ("nudge", "drop", "goal")
@@ -25,17 +26,6 @@ COMPONENTS, PCA_ROWS = 32, 4000
 HIDDEN, EPOCHS, BATCH = 32, 15, 64
 MODELS = ("timeout", "timeout per task", "chunk consistency", "logistic readings",
           "logistic readings+images", "gru readings", "gru readings+images")
-
-
-def readings(pos, quat, gripper, actions, t, task):
-    """Inputs at step t: sensed values up to t and actions before t."""
-    width = np.abs(gripper[:t + 1, 0] - gripper[:t + 1, 1])
-    past = actions[:t]
-    return np.concatenate([
-        [t / rm.DEADLINE, (t / rm.DEADLINE) ** 2], pos[t], quat[t], gripper[t], [width[t]],
-        pos[t] - pos[t - 10], pos[t] - pos[t - 20], [width[t] - width[t - 10], width[t] - width[t - 20]],
-        past[-10:].mean(0), past[-10:].std(0), past[-30:].mean(0),
-        [width[-30:].min(), width[-30:].max()], np.eye(10)[task]])
 
 
 def disagreement(chunks, executed=5):

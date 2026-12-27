@@ -33,6 +33,24 @@ At the setting where about 5 in 100 good runs are interrupted by mistake:
   yet about natural failures.
 - The ranges do not account for retraining or for how many detectors were compared.
 
+## It runs live (simulation)
+
+On 80 new runs beside the policy, the detector caught **19 of 19 failures** and wrongly interrupted 2 of 61
+good runs. Each check took 0.4 ms (slowest 3.3 ms) with 250 ms available.
+
+**What it means for you:** you can say it runs in real time **in simulation**. The sample is small, it only
+warns, and it typically warns about 6 seconds after the fault. Nothing has run on the real UR5.
+
+## Comparison with a published method (SAFE-style)
+
+At 5% interruptions, your logistic detector warns **12 steps sooner on new starts and 30 on unseen tasks** than
+the better SAFE-style model (MLP), counting a miss as the last step. SAFE-MLP misses fewer failures (for
+example 211 against 209 on unseen tasks) but warns later. The SAFE-style LSTM missed most failures.
+
+**What it means for you:** a cheap detector using only robot readings holds its own against one using the
+policy's internal features. Call it "SAFE-style", because our threshold rule and settings differ, and expect
+reviewers to question the weak LSTM.
+
 ## Earlier experiments (recovery), and why we moved on
 
 | Experiment | Result | What it means |
@@ -57,7 +75,7 @@ a false alarm matters.
 
 | Item | State |
 |---|---|
-| SAFE comparison | Features done; detectors training on the server. No results yet. Do this before claiming anything about your detector |
+| SAFE comparison | **Done (27 December):** see below |
 | Multimodal agent (your supervisor's idea) | Not tested. The model could not be downloaded to the server (about 37 KB/s). You are asking your supervisor |
 | Related work | Drafted in [paper/related_work.md](paper/related_work.md). Check it against the PDFs |
 | Real UR5 | From 19 January. Nothing run on it yet |
@@ -70,4 +88,4 @@ on unseen fault types in what was read, but the reading was partial.
 
 "A simple probe on proprioception and actions warns about 60 steps earlier than a timeout at a matched
 false-alarm rate, on new starting positions and unseen tasks, missing a few failures. Images and a GRU have
-not clearly helped. A SAFE-style baseline is training now."
+not clearly helped. A SAFE-style MLP misses slightly fewer but warns later."

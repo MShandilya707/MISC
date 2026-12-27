@@ -47,7 +47,12 @@ def fit_logistic(x, y, penalty):
         return value, np.append(z.T @ error + penalty * w[:-1], error.sum())
 
     w = minimize(loss, np.zeros(x.shape[1] + 1), jac=True, method="L-BFGS-B").x
-    return lambda new: np.exp(-np.logaddexp(0, -(((new - mean) / scale) @ w[:-1] + w[-1])))
+
+    def predict(new):
+        return np.exp(-np.logaddexp(0, -(((new - mean) / scale) @ w[:-1] + w[-1])))
+
+    predict.mean, predict.scale, predict.weights = mean, scale, w
+    return predict
 
 
 def project(images, train):

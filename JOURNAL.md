@@ -69,12 +69,21 @@ timestamps. No record was found for 15 to 18 December or 21 December.
 - **Done:** policy features extracted for all 1,000 runs; fixed a missing library; training started.
   Wrote `RESULTS_SUMMARY.md`, `PATH.md` and this journal.
 - **Results:** 197 of 37,423 queries (0.5%) differ by more than 0.01. SAFE results not in yet.
+- **Later:** you asked for a real-time detector as a minimum. Built `live_detect.py` (runs beside the policy,
+  records timing and delay after the fault). Replaying all 1,000 saved runs through it gives the same alarm
+  step as the offline detector in every case. Not yet run live on the server.
+- **Tried three improvements:** small gains only (warnings 5 to 8 steps sooner). A time-limit backup catches
+  every failure but warns later. The live detector is unchanged.
+- **SAFE finished:** the logistic detector warns sooner than the SAFE-style MLP (12 steps on new starts, 30 on
+  unseen tasks); the MLP misses slightly fewer; the SAFE-style LSTM misses most. Live pilot not yet started then.
+- **Live pilot:** 19 of 19 failures caught, 2 of 61 good runs interrupted, 0.4 ms per check. The detector now
+  runs in real time in simulation.
 
 ## Plan from here
 
 | When | What | State |
 |---|---|---|
-| Now | SAFE training finishes; compare with time limit and logistic detector | Running |
+| 27 December | SAFE compared with time limit and logistic detector | Done |
 | Next | Check related work against the PDFs; start the introduction | Not started |
 | Waiting | Supervisor: how to get the agent model onto the server | You are asking |
 | 12–18 January | Agent comparison (if the model is available); UR5 rehearsal | Planned |

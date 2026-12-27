@@ -327,3 +327,58 @@ difference exceeds 0.01, save every query's difference and report the share over
 
 Policy features extracted for all 1000 runs (27 Dec): 37423 queries, shape (37423, 4, 1024).
 Median action difference 0.00183; 197 queries (0.53%) over 0.01; largest 1.69.
+
+## Three attempted improvements to the readings detector (27 Dec)
+
+`improve_detect.py`, `runs/improve_detect.json`, same 25 splits, 5% budget. Combination chosen per split on
+training runs. Starting positions 3-27 have been looked at many times: treat as development results.
+
+| Test | Current: caught / interrupted / median step | Chosen combination | Mean steps sooner (95%, by task) |
+|---|---|---|---|
+| New starts | 207/212, 4.3%, 180 | 208, 5.5%, 175 | 7.5 (3.6 to 11.0) |
+| Unseen tasks | 209/212, 5.5%, 185 | 210, 5.5%, 178 | 5.0 (0.5 to 8.7) |
+| Unseen nudge | 71/73, 2.1%, 155 | 71, 3.0%, 165 | 2.1 (-1.6 to 7.8) |
+| Unseen drop | 56/56, 4.7%, 145 | 56, 13.1%, 120 | 24 (6 to 41), but far over budget |
+| Unseen goal move | 82/89, 3.9%, 198 | 82, 3.6%, 180 | 6.8 (0.9 to 11.6) |
+
+- Gains are small (5-8 steps, under half a second) except unseen drop, which breaks the false-alarm budget.
+- Time-limit backup (3 in a row, 2% of budget): catches every failure (guaranteed, since failure means
+  reaching the deadline), at 4.8% interrupted on new starts, but typical warning 195 instead of 180.
+  Picked out here after seeing results.
+- Command-against-response clues: no clear extra gain.
+- The live model is unchanged (3 in a row, no backup).
+
+## SAFE-style comparison (27 Dec)
+
+`safe_eval.py`, `runs/safe_eval.json`, same splits and alarm budget. 5% budget: caught / good runs interrupted / median step.
+
+| Test | Timeout | Logistic readings | SAFE-style MLP | SAFE-style LSTM |
+|---|---|---|---|---|
+| New starts | 212/212, 4.3%, 240 | 207, 4.3%, 180 | 210, 5.1%, 208 | 74, 7.9%, 80 |
+| Unseen tasks | 212/212, 4.7%, 240 | 209, 5.5%, 185 | 211, 3.7%, 215 | 87, 6.2%, 115 |
+| Unseen nudge | 73/73, 1.4%, 240 | 71, 2.1%, 155 | 73, 3.0%, 175 | 56, 8.0%, 98 |
+| Unseen drop | 56/56, 17%, 210 | 56, 4.7%, 145 | 56, 11%, 185 | 33, 2.9%, 140 |
+| Unseen goal move | 89/89, 2.4%, 235 | 82, 3.9%, 198 | 88, 3.9%, 245 | 55, 4.1%, 235 |
+
+Paired on the same runs, counting a miss as step 330, logistic warns sooner than SAFE-MLP by 12 steps on new
+starts (95% by task 1 to 25) and 30 on unseen tasks (15 to 47). On unseen faults it is 15 to 32 steps sooner
+but the ranges by task include zero. SAFE-MLP misses fewer (goal move: 6.7% more of failures, by start).
+
+Caveats: our version differs from the published one (threshold rule, choice of settings); one seed; faults are
+injected. Why the LSTM does badly is not established.
+
+## First live run of the detector (27 Dec)
+
+`run_live.sh` on the A100, `runs/live_new` (server), `logs/live.log`. Beside the policy in simulation, on
+starting positions 28-29, not used in training. 80 runs. Warns only; the run is not stopped.
+
+| Fault | Failures caught | Good runs interrupted | Median alarm step | Median steps after fault |
+|---|---|---|---|---|
+| none | 0 of 0 | 0 of 20 | - | - |
+| nudge | 7 of 7 | 0 of 13 | 160 | 122 |
+| drop | 4 of 4 | 1 of 16 | 170 | 119 |
+| goal move | 8 of 8 | 1 of 12 | 180 | 99 |
+| all | 19 of 19 | 2 of 61 (3.3%) | 170 | 118 |
+
+Check time: median 0.43 ms, slowest 3.3 ms, against 250 ms between checks. The goal move never fired in 2
+runs. Small sample (19 failures). Positions 28-29 are now seen; keep 30 onwards untouched.

@@ -22,6 +22,7 @@ import random
 import sys
 
 import branch_fault_recovery as branch
+import live_detect
 
 FAULTS = ("none", "nudge", "drop", "goal")
 # Settings that may differ between a run and its resumption.
@@ -62,11 +63,13 @@ class Drop(branch.Dropout):
         return applied, active
 
 
-def run_case(env, observation, query, fault, np, deadline):
+def run_case(env, observation, query, fault, np, deadline, monitor=None):
     """One policy run. Returns (row, arrays to save)."""
     queries, history = [], []
 
     def recorded(step, observation):
+        if monitor is not None and monitor.check(step, history, observation):
+            print("ALARM at step {}".format(step), flush=True)   # warn only; the run continues
         chunk, images = query(step, observation)
         queries.append((step, images["observation/image"].copy(),
                         images["observation/wrist_image"].copy(), np.array(chunk, copy=True)))
@@ -121,6 +124,7 @@ def parse_args(argv=None):
     parser.add_argument("--goal-delay", type=int, default=20)
     parser.add_argument("--drop-delay", type=int, default=20)
     parser.add_argument("--drop-duration", type=int, default=30)
+    parser.add_argument("--monitor", type=Path, help="model file from live_detect.py train")
     args = parser.parse_args(argv)
     for distance in (args.nudge_distance, args.goal_distance):
         if not 0 <= distance <= 0.15:
@@ -176,6 +180,11 @@ def main(argv=None):
     settings = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items() if k != "output"}
     script = hashlib.sha256(Path(__file__).read_bytes()
                             + Path(branch.__file__).read_bytes()).hexdigest()
+    model = None
+    if args.monitor:
+        model = live_detect.load_model(args.monitor)
+        settings["monitor_sha256"] = hashlib.sha256(args.monitor.read_bytes()
+                                                    + Path(live_detect.__file__).read_bytes()).hexdigest()
     check_settings(output, settings, script)
 
     suite = benchmark.get_benchmark_dict()["libero_spatial"]()
@@ -207,7 +216,8 @@ def main(argv=None):
                         observation, _, _, _ = env.step(ref.LIBERO_DUMMY_ACTION)
                     details = {}
                     fault = make_fault(kind, env, task, init, args, np, details)
-                    row, arrays = run_case(env, observation, query, fault, np, args.deadline)
+                    monitor = live_detect.Monitor(model, task) if model else None
+                    row, arrays = run_case(env, observation, query, fault, np, args.deadline, monitor)
                     label = {"fault": kind, "task_id": task, "init_state_id": init,
                              "instruction": instruction, "success": row["success"],
                              "end_step": row["end_step"], "stop_reason": row["stop_reason"],
@@ -215,6 +225,8 @@ def main(argv=None):
                                                    fault_step=fault.fired_step),
                              "evaluator_sha256": evaluator_hash,
                              "finished_utc": datetime.now(timezone.utc).isoformat()}
+                    if monitor:
+                        label["monitor"] = monitor.result(fault.fired_step)
                     save_case(output, name, arrays, label, np)
                     print("task={} init={} fault={} success={} steps={} fired={}".format(
                         task, init, kind, row["success"], row["end_step"], fault.fired_step), flush=True)
