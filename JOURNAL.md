@@ -127,6 +127,25 @@ sampled frames of 5 videos; a few examples, not a measured breakdown.
 Next idea (not run): retry with a hand-corrected instruction. If that does not rescue
 runs, an agent that rewrites instructions is unlikely to either.
 
+## Reworded-instruction test result (29 December)
+
+400 runs (starts 28-37), 104 alarms. On 54 of them the rule changed the instruction.
+
+| 54 changed runs | Carry on | Retry, original | Retry, updated |
+|---|---|---|---|
+| Success by step 330 | 10 | 13 | 13 |
+| Success by step 480 | 22 | 23 | 27 |
+| Runs with another object moved >5 cm | 11 | 13 | 16 |
+| Clean success by step 330 | 10 | 12 | 13 |
+
+**Verdict under the pre-written rule: not met** (needed 5 more successes than a plain
+retry without more disturbance; got 0 more and 3 more disturbed runs). Do not build an
+agent that only rewords the instruction.
+
+- The 50 unchanged runs gave the same success counts for both retries, as they should.
+- Scope: this tested one wording rule ("next to the <landmark>") with true positions. It
+  does not rule out other kinds of agent help.
+
 ## Plan from here
 
 | When | What | State |
