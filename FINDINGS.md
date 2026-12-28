@@ -418,3 +418,43 @@ checks: 250 ms. The policy's own inference time is not included.
 
 Rules and full results in `FINAL_TEST.md`. 73/75 failures caught by both; combined 5.7% and readings 5.3% of
 successful runs interrupted; combined 9.9 steps sooner (95% by task 4.4 to 17.2). Features took up to 1153 ms.
+
+## Recovery pilot: simple retry at the alarm (28 December)
+
+Development starts 28-31, 160 runs, frozen live detector, rules in RECOVERY_TEST.md.
+39 runs alarmed (4 of them would have succeeded anyway); 1 failure had no alarm.
+The two "carry on" branches agreed in all 39.
+
+| Of 39 alarmed runs | Carry on | Pause | Go back and retry |
+|---|---|---|---|
+| Succeeded by step 330 | 4 | 5 | 5 |
+| Failures rescued / successes broken | n/a | 3 / 2 | 2 / 1 |
+| Succeeded by step 480 | 7 | 8 | 10 |
+| Rescued / broken by step 480 | n/a | 5 / 4 | 5 / 2 |
+
+**Verdict under the pre-written rule: not met.** Retry had to beat pausing on rescued
+minus broken; both are +1. Simple retries did not help.
+
+- Nudge: 12 alarms, no success for any response, even by step 480.
+- Extra time (secondary measure) is not the main explanation: with 480 steps, 29 of 39
+  still fail after a retry.
+- Why they still fail has not been examined.
+- The final-test starts (38+) have not been used.
+
+## Videos of failed retries (28 December)
+
+`runs/recover_videos/` (laptop): carry on on the left, retry on the right. Seen from
+sampled frames of 5 videos; a few examples, not a measured breakdown.
+
+- **The reruns did not reproduce the pilot.** At least 5 of 6 had a different alarm step
+  (one raised no alarm, so has no video). Likely the known A100 rendering variation
+  between processes; not tested. These videos are examples of failed retries, not the
+  pilot's own runs, and single-run rescue counts of 2-3 are within this kind of noise.
+- **The instruction no longer describes the scene** (goal task 1, nudge task 0): after
+  the first attempt moved things, the retry went for the wrong object. Goal task 2: the
+  bowls ended up stacked and the retry could not sort them out.
+- **Right object, still failed** (nudge task 4: missed the grasp in the drawer again;
+  drop task 4: had the bowl and was heading to the plate when step 480 ran out).
+
+Next idea (not run): retry with a hand-corrected instruction. If that does not rescue
+runs, an agent that rewrites instructions is unlikely to either.

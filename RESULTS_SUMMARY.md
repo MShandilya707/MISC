@@ -113,3 +113,25 @@ on unseen fault types in what was read, but the reading was partial.
 "A simple probe on proprioception and actions warns about 60 steps earlier than a timeout at a matched
 false-alarm rate, on new starting positions and unseen tasks, missing a few failures. Images and a GRU have
 not clearly helped. A SAFE-style MLP misses slightly fewer but warns later."
+
+## Recovery pilot: simple retry at the alarm (28 December)
+
+Development starts 28-31, 160 runs, frozen live detector, rules in RECOVERY_TEST.md.
+39 runs alarmed (4 of them would have succeeded anyway); 1 failure had no alarm.
+The two "carry on" branches agreed in all 39.
+
+| Of 39 alarmed runs | Carry on | Pause | Go back and retry |
+|---|---|---|---|
+| Succeeded by step 330 | 4 | 5 | 5 |
+| Failures rescued / successes broken | n/a | 3 / 2 | 2 / 1 |
+| Succeeded by step 480 | 7 | 8 | 10 |
+| Rescued / broken by step 480 | n/a | 5 / 4 | 5 / 2 |
+
+**Verdict under the pre-written rule: not met.** Retry had to beat pausing on rescued
+minus broken; both are +1. Simple retries did not help.
+
+- Nudge: 12 alarms, no success for any response, even by step 480.
+- Extra time (secondary measure) is not the main explanation: with 480 steps, 29 of 39
+  still fail after a retry.
+- Why they still fail has not been examined.
+- The final-test starts (38+) have not been used.
